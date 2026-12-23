@@ -1,37 +1,25 @@
 export const STATUSES = [
-  { id: "Wishlist", label: "Wishlist", short: "Wishlist", badgeClass: "badge-wishlist", colorVar: "var(--status-wishlist)" },
-  { id: "Applied", label: "Applied", short: "Applied", badgeClass: "badge-applied", colorVar: "var(--status-applied)" },
-  { id: "OA", label: "Assessment", short: "OA", badgeClass: "badge-oa", colorVar: "var(--status-oa)" },
-  { id: "Interview", label: "Interviewing", short: "Interview", badgeClass: "badge-interview", colorVar: "var(--status-interview)" },
-  { id: "Offer", label: "Offer", short: "Offer", badgeClass: "badge-offer", colorVar: "var(--status-offer)" },
-  { id: "Rejected", label: "Rejected", short: "Rejected", badgeClass: "badge-rejected", colorVar: "var(--status-rejected)" }
+  { id: "Wishlist", label: "Wishlist", short: "Wishlist", badgeClass: "badge-wishlist", color: "#475569" },
+  { id: "Applied", label: "Applied", short: "Applied", badgeClass: "badge-applied", color: "#1D4ED8" },
+  { id: "OA", label: "Assessment", short: "OA", badgeClass: "badge-oa", color: "#0E7490" },
+  { id: "Interview", label: "Interviewing", short: "Interview", badgeClass: "badge-interview", color: "#B45309" },
+  { id: "Offer", label: "Offer", short: "Offer", badgeClass: "badge-offer", color: "#047857" },
+  { id: "Rejected", label: "Rejected", short: "Rejected", badgeClass: "badge-rejected", color: "#BE123C" }
 ];
 
 export const STATUS_MAP = Object.fromEntries(STATUSES.map((s) => [s.id, s]));
 
+export const STATUS_COLORS = {
+  Wishlist: "#475569",
+  Applied: "#1D4ED8",
+  OA: "#0E7490",
+  Interview: "#B45309",
+  Offer: "#047857",
+  Rejected: "#BE123C"
+};
+
 export function getStatusMeta(status) {
   return STATUS_MAP[status] || STATUS_MAP.Applied;
-}
-
-export function getStatusColors(isDark) {
-  if (isDark) {
-    return {
-      Wishlist: "#A7AFB9",
-      Applied: "#7BA8E4",
-      OA: "#BA96D9",
-      Interview: "#DFAC5E",
-      Offer: "#5FBE94",
-      Rejected: "#E07C7C"
-    };
-  }
-  return {
-    Wishlist: "#5B6370",
-    Applied: "#255799",
-    OA: "#6A418C",
-    Interview: "#985D0E",
-    Offer: "#1B6B4A",
-    Rejected: "#A63636"
-  };
 }
 
 export function getInitials(name, fallback = "—") {
@@ -84,31 +72,20 @@ export function safeUrl(url) {
   return `https://${trimmed}`;
 }
 
-// Deterministic muted avatar tint per company name
 const MONOGRAM_PALETTES = [
-  { bg: "#ECEAE3", fg: "#46423A" },
-  { bg: "#E7EFEA", fg: "#25503F" },
-  { bg: "#E8EEF5", fg: "#2B4A73" },
-  { bg: "#F2EAE4", fg: "#6B432C" },
-  { bg: "#EFEAF3", fg: "#523A69" },
-  { bg: "#F4ECE4", fg: "#704B1F" }
+  { bg: "#EEF2FF", fg: "#1E40AF" },
+  { bg: "#ECFEFF", fg: "#0E7490" },
+  { bg: "#ECFDF5", fg: "#047857" },
+  { bg: "#FFFBEB", fg: "#B45309" },
+  { bg: "#F1F5F9", fg: "#334155" },
+  { bg: "#FFF1F2", fg: "#BE123C" }
 ];
 
-const MONOGRAM_PALETTES_DARK = [
-  { bg: "#292723", fg: "#D5D0C6" },
-  { bg: "#1E2C27", fg: "#8FD1B6" },
-  { bg: "#1E2733", fg: "#96BCE8" },
-  { bg: "#2F241E", fg: "#E0AE90" },
-  { bg: "#292231", fg: "#C9A8E3" },
-  { bg: "#2E271E", fg: "#E0BE86" }
-];
-
-export function getCompanyMonogramStyle(company, isDark = false) {
-  const list = isDark ? MONOGRAM_PALETTES_DARK : MONOGRAM_PALETTES;
-  if (!company) return list[0];
+export function getCompanyMonogramStyle(company) {
+  if (!company) return MONOGRAM_PALETTES[0];
   let hash = 0;
   for (let i = 0; i < company.length; i++) {
     hash = company.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return list[Math.abs(hash) % list.length];
+  return MONOGRAM_PALETTES[Math.abs(hash) % MONOGRAM_PALETTES.length];
 }

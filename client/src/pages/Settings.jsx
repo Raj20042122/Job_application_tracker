@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
 import api from "../services/api";
 import toast from "react-hot-toast";
-import { Download, Sun, Moon, X } from "lucide-react";
+import { Download, X } from "lucide-react";
 
 const Settings = () => {
   const { user, updateUser, logout } = useAuth();
-  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
 
   const [name, setName] = useState(user?.name || "");
@@ -165,13 +163,13 @@ const Settings = () => {
     <div className="max-w-3xl space-y-8 pb-14">
       <div>
         <h2
-          className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+          className="font-display text-[26px] sm:text-[30px] leading-tight font-bold"
           style={{ color: "var(--text-primary)" }}
         >
           Settings
         </h2>
         <p className="mt-1 text-[13px]" style={{ color: "var(--text-secondary)" }}>
-          Manage your profile, appearance, notifications, and data.
+          Manage your profile, notifications, and data.
         </p>
       </div>
 
@@ -264,60 +262,6 @@ const Settings = () => {
             </button>
           </div>
         </form>
-      </section>
-
-      {/* Appearance */}
-      <section className="jt-card overflow-hidden">
-        <div className="px-6 py-4 border-b" style={{ borderColor: "var(--border)" }}>
-          <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
-            Appearance
-          </h3>
-          <p className="text-[12px] mt-0.5" style={{ color: "var(--text-muted)" }}>
-            Choose how JobTracker looks on this device.
-          </p>
-        </div>
-
-        <div className="p-6 grid grid-cols-2 gap-3 max-w-md">
-          <button
-            type="button"
-            onClick={() => setTheme("light")}
-            className="flex items-center gap-3 p-3.5 rounded-lg border text-left transition-colors"
-            style={{
-              borderColor: theme === "light" ? "var(--accent)" : "var(--border)",
-              backgroundColor: theme === "light" ? "var(--accent-soft)" : "var(--bg-surface)"
-            }}
-          >
-            <Sun size={16} style={{ color: theme === "light" ? "var(--accent)" : "var(--text-muted)" }} />
-            <div>
-              <p className="text-[13px] font-medium" style={{ color: "var(--text-primary)" }}>
-                Light
-              </p>
-              <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Warm paper
-              </p>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setTheme("dark")}
-            className="flex items-center gap-3 p-3.5 rounded-lg border text-left transition-colors"
-            style={{
-              borderColor: theme === "dark" ? "var(--accent)" : "var(--border)",
-              backgroundColor: theme === "dark" ? "var(--accent-soft)" : "var(--bg-surface)"
-            }}
-          >
-            <Moon size={16} style={{ color: theme === "dark" ? "var(--accent)" : "var(--text-muted)" }} />
-            <div>
-              <p className="text-[13px] font-medium" style={{ color: "var(--text-primary)" }}>
-                Dark
-              </p>
-              <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                Warm graphite
-              </p>
-            </div>
-          </button>
-        </div>
       </section>
 
       {/* Notifications */}

@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
 import {
   ArrowRight,
   Search,
@@ -27,8 +26,8 @@ import AddEditJobModal from "../components/AddEditJobModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import {
   STATUSES,
+  STATUS_COLORS,
   getStatusMeta,
-  getStatusColors,
   getInitials,
   getDaysUntil,
   formatRelativeDay,
@@ -47,8 +46,7 @@ function getGreeting() {
 const Dashboard = () => {
   const { onOpenAddJob } = useOutletContext() || {};
   const { user } = useAuth();
-  const { isDark } = useTheme();
-  const statusColors = getStatusColors(isDark);
+  const statusColors = STATUS_COLORS;
 
   const [stats, setStats] = useState(null);
   const [recentJobs, setRecentJobs] = useState([]);
@@ -208,7 +206,7 @@ const Dashboard = () => {
   const responseRate = stats?.responseRate || 0;
   const weeklyDelta = stats?.weeklyDeltaPercent;
   const timelineData = stats?.timeline || [];
-  const accentColor = isDark ? "#52B19F" : "#1B6B5C";
+  const accentColor = "#1E5EFF";
 
   return (
     <div className="space-y-8 pb-10">
@@ -216,7 +214,7 @@ const Dashboard = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h2
-            className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+            className="font-display text-[26px] sm:text-[30px] leading-tight font-bold"
             style={{ color: "var(--text-primary)" }}
           >
             {getGreeting()}
@@ -466,7 +464,7 @@ const Dashboard = () => {
                 </thead>
                 <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
                   {recentJobs.map((job) => {
-                    const monogram = getCompanyMonogramStyle(job.company, isDark);
+                    const monogram = getCompanyMonogramStyle(job.company);
                     const meta = getStatusMeta(job.status);
                     const jobUrl = safeUrl(job.link);
                     return (

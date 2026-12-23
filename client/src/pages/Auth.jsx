@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { useTheme } from "../context/ThemeContext";
-import { Briefcase, Eye, EyeOff, Sun, Moon, AlertCircle, X, Check } from "lucide-react";
+import { Briefcase, Eye, EyeOff, AlertCircle, X, Check } from "lucide-react";
 import toast from "react-hot-toast";
 
 const SAMPLE_ROWS = [
@@ -16,7 +15,6 @@ const Auth = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { login, register, loginWithGoogle, demoLogin, isAuthenticated } = useAuth();
-  const { isDark, toggleTheme } = useTheme();
 
   const isLogin = location.pathname !== "/register";
 
@@ -54,7 +52,7 @@ const Auth = () => {
 
       googleBtnRef.current.innerHTML = "";
       window.google.accounts.id.renderButton(googleBtnRef.current, {
-        theme: isDark ? "filled_black" : "outline",
+        theme: "outline",
         size: "large",
         text: "continue_with",
         shape: "rectangular",
@@ -63,7 +61,7 @@ const Auth = () => {
     } catch (err) {
       console.warn("Google Sign-In init error:", err);
     }
-  }, [hasGoogleClient, googleClientId, isDark, isLogin, loginWithGoogle]);
+  }, [hasGoogleClient, googleClientId, isLogin, loginWithGoogle]);
 
   const switchMode = (toLogin) => {
     navigate(toLogin ? "/login" : "/register", { replace: true });
@@ -99,41 +97,45 @@ const Auth = () => {
       className="min-h-screen grid grid-cols-1 lg:grid-cols-12"
       style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
     >
-      {/* Left editorial showcase panel (desktop) */}
+      {/* Left deep navy panel */}
       <div
-        className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-12 xl:p-16 border-r"
-        style={{ backgroundColor: "var(--bg-sidebar)", borderColor: "var(--border)" }}
+        className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-12 xl:p-16 text-white"
+        style={{ backgroundColor: "var(--bg-sidebar)" }}
       >
         <div className="flex items-center gap-2.5">
           <div
-            className="w-7 h-7 rounded-md flex items-center justify-center"
-            style={{ backgroundColor: "var(--btn-primary-bg)", color: "var(--btn-primary-text)" }}
+            className="w-8 h-8 rounded-lg flex items-center justify-center"
+            style={{ backgroundColor: "#1E5EFF", color: "#FFFFFF" }}
           >
-            <Briefcase size={14} strokeWidth={2.2} />
+            <Briefcase size={15} strokeWidth={2.2} />
           </div>
-          <span className="text-[15px] font-semibold tracking-tight">JobTracker</span>
+          <span className="font-display text-[17px] font-bold tracking-tight">JobTracker</span>
         </div>
 
         <div className="max-w-lg my-auto py-12">
-          <h1
-            className="font-serif-display text-[42px] xl:text-[48px] leading-[1.1] tracking-[-0.02em] font-normal"
-            style={{ color: "var(--text-primary)" }}
-          >
-            A quiet place to run your job search.
+          <h1 className="font-display text-[40px] xl:text-[46px] leading-[1.1] font-bold tracking-[-0.03em] text-white">
+            Keep your entire job search organized.
           </h1>
-          <p
-            className="mt-5 text-[15px] leading-relaxed"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            Replace scattered spreadsheets and browser tabs with one structured workspace for
-            applications, interview prep, and resume checks.
+          <p className="mt-5 text-[15px] leading-relaxed text-slate-300">
+            Track every role from wishlist to offer, manage upcoming interviews on a calendar,
+            and check how your resume matches each posting.
           </p>
 
-          {/* Realistic minimal preview table */}
-          <div className="jt-card mt-10 overflow-hidden">
+          {/* Clean white preview card contrasting against navy */}
+          <div
+            className="mt-10 rounded-xl bg-white overflow-hidden"
+            style={{
+              color: "var(--text-primary)",
+              boxShadow: "0 24px 60px -16px rgba(0, 0, 0, 0.45)"
+            }}
+          >
             <div
-              className="px-4 py-2.5 border-b flex items-center justify-between text-[11px] font-medium"
-              style={{ borderColor: "var(--border)", color: "var(--text-muted)", backgroundColor: "var(--bg-subtle)" }}
+              className="px-4 py-2.5 border-b flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider"
+              style={{
+                borderColor: "var(--border)",
+                color: "var(--text-muted)",
+                backgroundColor: "var(--bg-subtle)"
+              }}
             >
               <span>Active pipeline</span>
               <span className="tabular-nums">4 roles</span>
@@ -146,7 +148,7 @@ const Auth = () => {
                   style={{ borderColor: "var(--border)" }}
                 >
                   <div className="min-w-0">
-                    <p className="text-[13px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                    <p className="text-[13px] font-semibold truncate" style={{ color: "var(--text-primary)" }}>
                       {row.role}
                     </p>
                     <p className="text-[12px]" style={{ color: "var(--text-muted)" }}>
@@ -165,64 +167,52 @@ const Auth = () => {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px]" style={{ color: "var(--text-secondary)" }}>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-slate-300">
           <span className="flex items-center gap-1.5">
-            <Check size={14} style={{ color: "var(--accent)" }} />
+            <Check size={14} className="text-blue-400" />
             Board &amp; table views
           </span>
           <span className="flex items-center gap-1.5">
-            <Check size={14} style={{ color: "var(--accent)" }} />
+            <Check size={14} className="text-blue-400" />
             Interview calendar
           </span>
           <span className="flex items-center gap-1.5">
-            <Check size={14} style={{ color: "var(--accent)" }} />
+            <Check size={14} className="text-blue-400" />
             PDF resume scoring
           </span>
           <span className="flex items-center gap-1.5">
-            <Check size={14} style={{ color: "var(--accent)" }} />
+            <Check size={14} className="text-blue-400" />
             CSV export
           </span>
         </div>
       </div>
 
-      {/* Right auth form panel */}
-      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-6 sm:p-10">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 lg:hidden">
-            <div
-              className="w-7 h-7 rounded-md flex items-center justify-center"
-              style={{ backgroundColor: "var(--btn-primary-bg)", color: "var(--btn-primary-text)" }}
-            >
-              <Briefcase size={14} strokeWidth={2.2} />
-            </div>
-            <span className="text-[15px] font-semibold tracking-tight">JobTracker</span>
-          </div>
-          <div className="hidden lg:block" />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="p-2 rounded-lg border transition-colors hover:bg-[var(--bg-subtle)]"
-            style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
-            aria-label="Toggle color theme"
+      {/* Right form panel */}
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-6 sm:p-10 bg-white">
+        <div className="flex items-center gap-2 lg:hidden">
+          <div
+            className="w-7 h-7 rounded-lg flex items-center justify-center"
+            style={{ backgroundColor: "#1E5EFF", color: "#FFFFFF" }}
           >
-            {isDark ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
+            <Briefcase size={14} strokeWidth={2.2} />
+          </div>
+          <span className="font-display text-[16px] font-bold tracking-tight">JobTracker</span>
         </div>
+        <div className="hidden lg:block" />
 
         <div className="w-full max-w-sm mx-auto my-12">
           <h2
-            className="font-serif-display text-[32px] leading-tight tracking-[-0.02em] font-normal"
+            className="font-display text-[28px] leading-tight font-bold"
             style={{ color: "var(--text-primary)" }}
           >
-            {isLogin ? "Sign in" : "Create an account"}
+            {isLogin ? "Sign in" : "Create your account"}
           </h2>
           <p className="mt-1.5 text-[13px]" style={{ color: "var(--text-secondary)" }}>
             {isLogin
               ? "Welcome back. Enter your details to continue."
-              : "Free to use. Track unlimited applications."}
+              : "Start tracking your applications in under a minute."}
           </p>
 
-          {/* Form */}
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
             {!isLogin && (
               <div>
@@ -327,10 +317,7 @@ const Auth = () => {
               onClick={handleDemo}
               disabled={loading}
               className="jt-btn-secondary w-full py-2.5"
-              style={{
-                borderStyle: "dashed",
-                color: "var(--text-secondary)"
-              }}
+              style={{ borderStyle: "dashed", color: "var(--text-secondary)" }}
             >
               Try with sample data
             </button>
@@ -343,8 +330,8 @@ const Auth = () => {
                 <button
                   type="button"
                   onClick={() => switchMode(false)}
-                  className="font-medium underline underline-offset-4 hover:opacity-80"
-                  style={{ color: "var(--text-primary)" }}
+                  className="font-semibold hover:underline underline-offset-4"
+                  style={{ color: "var(--accent)" }}
                 >
                   Create an account
                 </button>
@@ -355,8 +342,8 @@ const Auth = () => {
                 <button
                   type="button"
                   onClick={() => switchMode(true)}
-                  className="font-medium underline underline-offset-4 hover:opacity-80"
-                  style={{ color: "var(--text-primary)" }}
+                  className="font-semibold hover:underline underline-offset-4"
+                  style={{ color: "var(--accent)" }}
                 >
                   Sign in
                 </button>

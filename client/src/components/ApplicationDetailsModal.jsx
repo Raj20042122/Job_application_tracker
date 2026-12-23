@@ -11,7 +11,6 @@ import {
   Check,
   User
 } from "lucide-react";
-import { useTheme } from "../context/ThemeContext";
 import {
   STATUSES,
   getStatusMeta,
@@ -30,7 +29,6 @@ const ApplicationDetailsModal = ({
   onEdit,
   onDelete
 }) => {
-  const { isDark } = useTheme();
   const [notes, setNotes] = useState(job?.notes || "");
   const [savingNotes, setSavingNotes] = useState(false);
   const [savedFlag, setSavedFlag] = useState(false);
@@ -48,7 +46,7 @@ const ApplicationDetailsModal = ({
 
   const isDirty = notes !== (job.notes || "");
   const statusMeta = getStatusMeta(job.status);
-  const monogram = getCompanyMonogramStyle(job.company, isDark);
+  const monogram = getCompanyMonogramStyle(job.company);
   const externalLink = safeUrl(job.link);
 
   const handleSaveNotes = async () => {

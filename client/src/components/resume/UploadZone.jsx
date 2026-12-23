@@ -41,7 +41,7 @@ const UploadZone = ({ onFileSelect, jobDescription, setJobDescription, onAnalyze
     <div className="max-w-2xl mx-auto w-full space-y-6">
       <div>
         <h2
-          className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+          className="font-display text-[26px] sm:text-[30px] leading-tight font-bold"
           style={{ color: "var(--text-primary)" }}
         >
           Resume check

@@ -165,7 +165,7 @@ const CalendarPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h2
-            className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+            className="font-display text-[26px] sm:text-[30px] leading-tight font-bold"
             style={{ color: "var(--text-primary)" }}
           >
             Calendar

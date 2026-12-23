@@ -1,7 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
 import api from "../services/api";
-import { useTheme } from "../context/ThemeContext";
 import {
   Search,
   LayoutGrid,
@@ -19,8 +18,8 @@ import AddEditJobModal from "../components/AddEditJobModal";
 import ConfirmDialog from "../components/ConfirmDialog";
 import {
   STATUSES,
+  STATUS_COLORS,
   getStatusMeta,
-  getStatusColors,
   getInitials,
   formatShortDate,
   getCompanyMonogramStyle,
@@ -29,8 +28,7 @@ import {
 
 const Applications = () => {
   const { onOpenAddJob } = useOutletContext() || {};
-  const { isDark } = useTheme();
-  const statusColors = getStatusColors(isDark);
+  const statusColors = STATUS_COLORS;
 
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -188,7 +186,7 @@ const Applications = () => {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h2
-            className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+            className="font-display text-[26px] sm:text-[30px] leading-tight font-bold"
             style={{ color: "var(--text-primary)" }}
           >
             Applications
@@ -520,7 +518,7 @@ const Applications = () => {
               </thead>
               <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
                 {jobs.map((job) => {
-                  const monogram = getCompanyMonogramStyle(job.company, isDark);
+                  const monogram = getCompanyMonogramStyle(job.company);
                   const meta = getStatusMeta(job.status);
                   const jobUrl = safeUrl(job.link);
                   return (

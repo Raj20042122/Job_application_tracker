@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import api from "../services/api";
-import { useTheme } from "../context/ThemeContext";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -14,12 +13,11 @@ import {
   CartesianGrid
 } from "recharts";
 import toast from "react-hot-toast";
-import { getStatusColors, STATUSES } from "../utils/jobMeta";
+import { STATUS_COLORS, STATUSES } from "../utils/jobMeta";
 
 const Analytics = () => {
-  const { isDark } = useTheme();
-  const statusColors = getStatusColors(isDark);
-  const accentColor = isDark ? "#52B19F" : "#1B6B5C";
+  const statusColors = STATUS_COLORS;
+  const accentColor = "#1E5EFF";
 
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -78,7 +76,7 @@ const Analytics = () => {
     <div className="space-y-8 pb-10">
       <div>
         <h2
-          className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+          className="font-display text-[26px] sm:text-[30px] leading-tight font-bold"
           style={{ color: "var(--text-primary)" }}
         >
           Analytics
