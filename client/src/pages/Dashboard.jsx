@@ -1,123 +1,170 @@
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import api from "../services/api";
+import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 import {
-  Briefcase,
-  Calendar,
-  CheckCircle2,
-  TrendingUp,
-  Clock,
-  ArrowUpRight,
-  ExternalLink,
-  Search,
-  Filter,
-  Plus,
   ArrowRight,
-  AlertCircle,
-  Eye,
-  Edit2,
+  Search,
+  Plus,
+  Calendar,
+  Pencil,
   Trash2,
-  Sparkles
+  ExternalLink
 } from "lucide-react";
 import {
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
   AreaChart,
   Area,
   XAxis,
   YAxis,
+  Tooltip,
   CartesianGrid
 } from "recharts";
 import toast from "react-hot-toast";
 import ApplicationDetailsModal from "../components/ApplicationDetailsModal";
 import AddEditJobModal from "../components/AddEditJobModal";
+import ConfirmDialog from "../components/ConfirmDialog";
+import {
+  STATUSES,
+  getStatusMeta,
+  getStatusColors,
+  getInitials,
+  getDaysUntil,
+  formatRelativeDay,
+  formatShortDate,
+  getCompanyMonogramStyle,
+  safeUrl
+} from "../utils/jobMeta";
 
-const STATUS_COLORS = {
-  Wishlist: "#94A3B8",
-  Applied: "#3B82F6",
-  OA: "#A855F7",
-  Interview: "#F59E0B",
-  Offer: "#10B981",
-  Rejected: "#F43F5E"
-};
-
-const STATUS_BADGES = {
-  Wishlist: "badge-wishlist",
-  Applied: "badge-applied",
-  OA: "badge-oa",
-  Interview: "badge-interview",
-  Offer: "badge-offer",
-  Rejected: "badge-rejected"
-};
+function getGreeting() {
+  const h = new Date().getHours();
+  if (h < 12) return "Good morning";
+  if (h < 18) return "Good afternoon";
+  return "Good evening";
+}
 
 const Dashboard = () => {
   const { onOpenAddJob } = useOutletContext() || {};
+  const { user } = useAuth();
+  const { isDark } = useTheme();
+  const statusColors = getStatusColors(isDark);
+
   const [stats, setStats] = useState(null);
   const [recentJobs, setRecentJobs] = useState([]);
   const [upcomingInterviews, setUpcomingInterviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [jobsLoading, setJobsLoading] = useState(false);
 
-  // Search & Filter for Recent Applications Table
+  // Server-backed search & status filter
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
 
-  // Modals state
-  const [selectedJobDetails, setSelectedJobDetails] = useState(null);
+  // Modals
+  const [selectedJob, setSelectedJob] = useState(null);
   const [jobToEdit, setJobToEdit] = useState(null);
+  const [deleteTargetId, setDeleteTargetId] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
-  const fetchDashboardData = useCallback(async () => {
+  const fetchOverview = useCallback(async () => {
     try {
-      setLoading(true);
-      const [statsRes, jobsRes, interviewsRes] = await Promise.all([
+      const [statsRes, interviewsRes] = await Promise.all([
         api.get("/jobs/stats"),
-        api.get("/jobs", { params: { limit: 6, sort: "-createdAt" } }),
         api.get("/interviews", { params: { upcoming: "true" } })
       ]);
-
       setStats(statsRes.data);
-      setRecentJobs(jobsRes.data.data || []);
       setUpcomingInterviews(interviewsRes.data || []);
-    } catch (err) {
-      console.error("Dashboard data load error:", err);
-      toast.error("Could not fetch dashboard statistics.");
+    } catch {
+      toast.error("Couldn't load dashboard summary");
     } finally {
       setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    fetchDashboardData();
+  const fetchRecentJobs = useCallback(async () => {
+    try {
+      setJobsLoading(true);
+      const res = await api.get("/jobs", {
+        params: {
+          page: 1,
+          limit: 8,
+          sort: "-createdAt",
+          search: search.trim() || undefined,
+          status: filterStatus === "All" ? undefined : filterStatus
+        }
+      });
+      setRecentJobs(res.data.data || []);
+    } catch {
+      toast.error("Couldn't load applications");
+    } finally {
+      setJobsLoading(false);
+    }
+  }, [search, filterStatus]);
 
-    const handleJobUpdated = () => fetchDashboardData();
-    window.addEventListener("job-updated", handleJobUpdated);
-    return () => window.removeEventListener("job-updated", handleJobUpdated);
-  }, [fetchDashboardData]);
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get("/jobs/stats"),
+      api.get("/interviews", { params: { upcoming: "true" } })
+    ])
+      .then(([statsRes, interviewsRes]) => {
+        if (!active) return;
+        setStats(statsRes.data);
+        setUpcomingInterviews(interviewsRes.data || []);
+      })
+      .catch(() => {
+        if (active) toast.error("Couldn't load dashboard summary");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(fetchRecentJobs, 180);
+    return () => clearTimeout(timer);
+  }, [fetchRecentJobs]);
+
+  useEffect(() => {
+    const handleRefresh = () => {
+      fetchOverview();
+      fetchRecentJobs();
+    };
+    window.addEventListener("job-updated", handleRefresh);
+    return () => window.removeEventListener("job-updated", handleRefresh);
+  }, [fetchOverview, fetchRecentJobs]);
+
+  const notifyUpdated = () => {
+    window.dispatchEvent(new CustomEvent("job-updated"));
+  };
 
   const handleUpdateStatus = async (jobId, newStatus) => {
     try {
       await api.put(`/jobs/${jobId}`, { status: newStatus });
-      toast.success(`Moved to ${newStatus}`);
-      fetchDashboardData();
-      if (selectedJobDetails?._id === jobId) {
-        setSelectedJobDetails((prev) => ({ ...prev, status: newStatus }));
+      toast.success(`Moved to ${getStatusMeta(newStatus).label}`);
+      if (selectedJob?._id === jobId) {
+        setSelectedJob((prev) => ({ ...prev, status: newStatus }));
       }
-    } catch (err) {
-      toast.error("Failed to update status");
+      notifyUpdated();
+    } catch {
+      toast.error("Failed to update stage");
     }
   };
 
-  const handleDeleteJob = async (jobId) => {
-    if (!window.confirm("Are you sure you want to delete this application?")) return;
+  const handleSaveNotes = async (jobId, notes) => {
     try {
-      await api.delete(`/jobs/${jobId}`);
-      toast.success("Application deleted");
-      if (selectedJobDetails?._id === jobId) setSelectedJobDetails(null);
-      fetchDashboardData();
-    } catch (err) {
-      toast.error("Failed to delete application");
+      const res = await api.put(`/jobs/${jobId}`, { notes });
+      toast.success("Notes saved");
+      if (res.data?.data && selectedJob?._id === jobId) {
+        setSelectedJob(res.data.data);
+      }
+      notifyUpdated();
+    } catch {
+      toast.error("Failed to save notes");
+      throw new Error("save failed");
     }
   };
 
@@ -128,485 +175,573 @@ const Dashboard = () => {
         toast.success("Application updated");
       } else {
         await api.post("/jobs", jobData);
-        toast.success("Application created");
+        toast.success("Application added");
       }
       setJobToEdit(null);
-      fetchDashboardData();
+      notifyUpdated();
     } catch (err) {
-      toast.error("Failed to save application");
+      toast.error(err.response?.data?.msg || "Failed to save application");
       throw err;
     }
   };
 
-  // Filtered recent jobs
-  const filteredJobs = recentJobs.filter((job) => {
-    const matchesSearch =
-      job.title?.toLowerCase().includes(search.toLowerCase()) ||
-      job.company?.toLowerCase().includes(search.toLowerCase());
-    const matchesStatus = filterStatus === "All" || job.status === filterStatus;
-    return matchesSearch && matchesStatus;
-  });
-
-  // Calculate days until interview
-  const getDaysDiff = (dateStr) => {
-    if (!dateStr) return null;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const target = new Date(dateStr);
-    target.setHours(0, 0, 0, 0);
-    return Math.round((target - today) / (1000 * 60 * 60 * 24));
+  const confirmDelete = async () => {
+    if (!deleteTargetId) return;
+    setDeleting(true);
+    try {
+      await api.delete(`/jobs/${deleteTargetId}`);
+      toast.success("Application deleted");
+      if (selectedJob?._id === deleteTargetId) setSelectedJob(null);
+      setDeleteTargetId(null);
+      notifyUpdated();
+    } catch {
+      toast.error("Failed to delete application");
+    } finally {
+      setDeleting(false);
+    }
   };
 
-  // Donut chart data
-  const pieData = stats?.statusCounts
-    ? Object.entries(stats.statusCounts)
-        .filter(([_, count]) => count > 0)
-        .map(([name, value]) => ({ name, value, color: STATUS_COLORS[name] }))
-    : [];
-
-  const totalApplications = stats?.total || 0;
+  const firstName = user?.name?.split(" ")[0] || "";
+  const total = stats?.total || 0;
   const inPipeline = (stats?.OA || 0) + (stats?.Interview || 0);
-  const offersCount = stats?.Offer || 0;
-  const activeCount = totalApplications - (stats?.Rejected || 0);
+  const offers = stats?.Offer || 0;
+  const responseRate = stats?.responseRate || 0;
+  const weeklyDelta = stats?.weeklyDeltaPercent;
+  const timelineData = stats?.timeline || [];
+  const accentColor = isDark ? "#52B19F" : "#1B6B5C";
 
   return (
-    <div className="space-y-6 pb-8">
-      {/* Welcome Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-8 pb-10">
+      {/* Editorial Greeting Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-            Pipeline Overview
+          <h2
+            className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+            style={{ color: "var(--text-primary)" }}
+          >
+            {getGreeting()}
+            {firstName ? `, ${firstName}` : ""}
           </h2>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Real-time analytics and tracking for your active search
+          <p className="mt-1 text-[13px]" style={{ color: "var(--text-secondary)" }}>
+            Here&apos;s where your search stands right now.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Link
-            to="/applications"
-            className="jt-btn-secondary py-2 px-3.5 text-xs flex items-center gap-1.5"
-          >
-            <span>All Applications</span>
-            <ArrowRight size={14} />
-          </Link>
-          <button
-            onClick={onOpenAddJob}
-            className="jt-btn-primary py-2 px-3.5 text-xs flex items-center gap-1.5"
-          >
-            <Plus size={14} strokeWidth={2.5} />
-            <span>Add Job</span>
-          </button>
-        </div>
+        <Link
+          to="/applications"
+          className="jt-btn-secondary self-start sm:self-auto"
+        >
+          <span>Open board</span>
+          <ArrowRight size={14} />
+        </Link>
       </div>
 
-      {/* Primary Statistics Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        {/* Total Applications */}
-        <div className="jt-card-hover p-4 sm:p-5">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Total Added</span>
-            <div className="w-8 h-8 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-              <Briefcase size={16} />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            {loading ? "..." : totalApplications}
-          </div>
-          <div className="flex items-center gap-1.5 mt-2 text-[11px] text-slate-400">
-            {stats?.weeklyDeltaPercent !== undefined && (
-              <span className={`font-semibold ${stats.weeklyDeltaPercent >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
-                {stats.weeklyDeltaPercent >= 0 ? `+${stats.weeklyDeltaPercent}%` : `${stats.weeklyDeltaPercent}%`}
-              </span>
+      {/* KPI Strip — unified hairline card instead of 4 glowing boxes */}
+      <div
+        className="jt-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x overflow-hidden"
+        style={{ borderColor: "var(--border)" }}
+      >
+        <div className="p-5 sm:p-6 border-r lg:border-r-0" style={{ borderColor: "var(--border)" }}>
+          <p className="text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
+            Total applications
+          </p>
+          <p className="mt-2 text-[30px] font-semibold tracking-tight tabular-nums leading-none" style={{ color: "var(--text-primary)" }}>
+            {loading ? "—" : total}
+          </p>
+          <p className="mt-2 text-[12px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+            {weeklyDelta !== undefined ? (
+              <>
+                <span
+                  className="font-medium"
+                  style={{ color: weeklyDelta >= 0 ? "var(--status-offer)" : "var(--status-rejected)" }}
+                >
+                  {weeklyDelta >= 0 ? `+${weeklyDelta}%` : `${weeklyDelta}%`}
+                </span>{" "}
+                vs last 7 days
+              </>
+            ) : (
+              "Across all stages"
             )}
-            <span>vs previous 7 days</span>
-          </div>
+          </p>
         </div>
 
-        {/* In Active Pipeline */}
-        <div className="jt-card-hover p-4 sm:p-5">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">In Pipeline</span>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
-              <Calendar size={16} />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            {loading ? "..." : inPipeline}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-2">
-            <span>{stats?.Interview || 0} interviews, {stats?.OA || 0} assessments</span>
-          </div>
+        <div className="p-5 sm:p-6" style={{ borderColor: "var(--border)" }}>
+          <p className="text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
+            Active pipeline
+          </p>
+          <p className="mt-2 text-[30px] font-semibold tracking-tight tabular-nums leading-none" style={{ color: "var(--text-primary)" }}>
+            {loading ? "—" : inPipeline}
+          </p>
+          <p className="mt-2 text-[12px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+            {stats?.Interview || 0} interview · {stats?.OA || 0} assessment
+          </p>
         </div>
 
-        {/* Offers Received */}
-        <div className="jt-card-hover p-4 sm:p-5">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Offers</span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
-              <CheckCircle2 size={16} />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-emerald-400 tracking-tight">
-            {loading ? "..." : offersCount}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-2">
-            <span>{stats?.offerRate || 0}% overall conversion</span>
-          </div>
+        <div className="p-5 sm:p-6 border-r lg:border-r-0" style={{ borderColor: "var(--border)" }}>
+          <p className="text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
+            Response rate
+          </p>
+          <p className="mt-2 text-[30px] font-semibold tracking-tight tabular-nums leading-none" style={{ color: "var(--text-primary)" }}>
+            {loading ? "—" : `${responseRate}%`}
+          </p>
+          <p className="mt-2 text-[12px]" style={{ color: "var(--text-muted)" }}>
+            Heard back after applying
+          </p>
         </div>
 
-        {/* Response Rate */}
-        <div className="jt-card-hover p-4 sm:p-5">
-          <div className="flex items-center justify-between text-slate-400 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider">Response Rate</span>
-            <div className="w-8 h-8 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
-              <TrendingUp size={16} />
-            </div>
-          </div>
-          <div className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            {loading ? "..." : `${stats?.responseRate || 0}%`}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-2">
-            <span>Progressed past initial apply</span>
-          </div>
+        <div className="p-5 sm:p-6" style={{ borderColor: "var(--border)" }}>
+          <p className="text-[12px] font-medium" style={{ color: "var(--text-secondary)" }}>
+            Offers
+          </p>
+          <p
+            className="mt-2 text-[30px] font-semibold tracking-tight tabular-nums leading-none"
+            style={{ color: offers > 0 ? "var(--status-offer)" : "var(--text-primary)" }}
+          >
+            {loading ? "—" : offers}
+          </p>
+          <p className="mt-2 text-[12px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+            {stats?.offerRate || 0}% conversion rate
+          </p>
         </div>
       </div>
 
-      {/* Visual Pipeline Funnel Progress Bar */}
-      <div className="jt-card p-5">
-        <div className="flex items-center justify-between mb-3">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
-            Pipeline Distribution
+      {/* Pipeline Stage Breakdown Bar */}
+      <div className="jt-card p-5 sm:p-6">
+        <div className="flex items-center justify-between gap-2 mb-4">
+          <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+            Stage breakdown
           </h3>
-          <span className="text-xs text-slate-400">
-            {activeCount} Active Applications
+          <span className="text-[12px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+            {Math.max(0, total - (stats?.Rejected || 0))} open
           </span>
         </div>
 
-        {/* Horizontal Stacked Progress Bar */}
-        <div className="h-3 w-full bg-white/[0.04] rounded-full overflow-hidden flex gap-0.5 p-0.5">
-          {totalApplications === 0 ? (
-            <div className="h-full w-full bg-white/[0.04] rounded-full" />
-          ) : (
-            Object.entries(STATUS_COLORS).map(([statusKey, color]) => {
-              const count = stats?.statusCounts?.[statusKey] || 0;
-              const percent = (count / totalApplications) * 100;
-              if (percent === 0) return null;
+        <div
+          className="h-2.5 w-full rounded-full overflow-hidden flex gap-[2px]"
+          style={{ backgroundColor: "var(--bg-subtle)" }}
+        >
+          {total > 0 &&
+            STATUSES.map((s) => {
+              const count = stats?.statusCounts?.[s.id] || 0;
+              if (count === 0) return null;
+              const pct = (count / total) * 100;
               return (
                 <div
-                  key={statusKey}
-                  style={{ width: `${percent}%`, backgroundColor: color }}
-                  className="h-full rounded-sm transition-all duration-500"
-                  title={`${statusKey}: ${count} (${Math.round(percent)}%)`}
+                  key={s.id}
+                  style={{ width: `${pct}%`, backgroundColor: statusColors[s.id] }}
+                  className="h-full first:rounded-l-full last:rounded-r-full transition-all duration-500"
+                  title={`${s.label}: ${count} (${Math.round(pct)}%)`}
                 />
               );
-            })
-          )}
+            })}
         </div>
 
-        {/* Status Count Legend */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mt-4 pt-3 border-t border-white/[0.06]">
-          {Object.entries(STATUS_COLORS).map(([statusKey, color]) => {
-            const count = stats?.statusCounts?.[statusKey] || 0;
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {STATUSES.map((s) => {
+            const count = stats?.statusCounts?.[s.id] || 0;
+            const active = filterStatus === s.id;
             return (
-              <div key={statusKey} className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: color }} />
-                <span className="text-xs text-slate-400">{statusKey}</span>
-                <span className="text-xs font-bold text-white ml-auto">{count}</span>
-              </div>
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setFilterStatus(active ? "All" : s.id)}
+                className="flex items-center justify-between px-2.5 py-2 rounded-lg border text-left transition-colors"
+                style={{
+                  borderColor: active ? "var(--border-strong)" : "transparent",
+                  backgroundColor: active ? "var(--bg-subtle)" : "transparent"
+                }}
+              >
+                <span className="flex items-center gap-2 text-[12px]" style={{ color: "var(--text-secondary)" }}>
+                  <span
+                    className="w-2 h-2 rounded-full shrink-0"
+                    style={{ backgroundColor: statusColors[s.id] }}
+                  />
+                  <span>{s.short}</span>
+                </span>
+                <span className="text-[13px] font-semibold tabular-nums" style={{ color: "var(--text-primary)" }}>
+                  {count}
+                </span>
+              </button>
             );
           })}
         </div>
       </div>
 
-      {/* Main Content Grid: Recent Applications & Right Widget Column */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Left 8 Cols: Recent Applications Table */}
-        <div className="lg:col-span-8 flex flex-col jt-card overflow-hidden">
-          {/* Table Header Controls */}
-          <div className="px-5 py-4 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0C101A]">
-            <div className="flex items-center gap-2">
-              <Briefcase size={16} className="text-indigo-400" />
-              <h3 className="text-sm font-bold text-white tracking-tight">Recent Applications</h3>
-            </div>
+      {/* Main Split: Recent Applications (8) + Right Sidebar Widgets (4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Recent Applications */}
+        <div className="lg:col-span-8 jt-card overflow-hidden">
+          <div
+            className="px-5 py-4 border-b flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            style={{ borderColor: "var(--border)" }}
+          >
+            <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+              Recent applications
+            </h3>
 
             <div className="flex items-center gap-2">
-              {/* Search */}
-              <div className="relative">
-                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+              <div className="relative flex-1 sm:flex-initial">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                  style={{ color: "var(--text-muted)" }}
+                />
                 <input
                   type="text"
-                  placeholder="Search role, company..."
+                  placeholder="Search…"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="jt-input py-1.5 pl-8 pr-3 text-xs w-40 sm:w-48 bg-[#090C14]"
+                  className="jt-input py-1.5 pl-8 pr-3 w-full sm:w-44"
                 />
               </div>
 
-              {/* Status Filter */}
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className="jt-input py-1.5 px-2.5 text-xs bg-[#090C14] w-28 cursor-pointer"
+                className="jt-input py-1.5 px-2.5 w-32 cursor-pointer"
+                aria-label="Filter by stage"
               >
-                <option value="All">All Status</option>
-                <option value="Wishlist">Wishlist</option>
-                <option value="Applied">Applied</option>
-                <option value="OA">OA</option>
-                <option value="Interview">Interview</option>
-                <option value="Offer">Offer</option>
-                <option value="Rejected">Rejected</option>
+                <option value="All">All stages</option>
+                {STATUSES.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
 
-          {/* Table Content */}
-          <div className="flex-1 overflow-x-auto">
-            {loading ? (
-              <div className="p-12 text-center text-slate-400">
-                <div className="w-6 h-6 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-                <p className="text-xs">Loading applications...</p>
+          <div className="overflow-x-auto">
+            {jobsLoading && recentJobs.length === 0 ? (
+              <div className="py-16 text-center text-[13px]" style={{ color: "var(--text-muted)" }}>
+                Loading applications…
               </div>
-            ) : filteredJobs.length === 0 ? (
-              <div className="p-12 text-center text-slate-400">
-                <div className="w-12 h-12 rounded-2xl bg-white/[0.03] border border-white/[0.06] flex items-center justify-center mx-auto mb-3 text-slate-500">
-                  <Briefcase size={22} />
-                </div>
-                <h4 className="text-sm font-semibold text-white mb-1">No applications found</h4>
-                <p className="text-xs text-slate-500 max-w-xs mx-auto mb-4">
+            ) : recentJobs.length === 0 ? (
+              <div className="py-16 px-6 text-center">
+                <p className="text-[14px] font-medium" style={{ color: "var(--text-primary)" }}>
                   {search || filterStatus !== "All"
-                    ? "Try adjusting your search query or filter."
-                    : "Track your first job application to monitor your interview pipeline."}
+                    ? "No matching applications"
+                    : "No applications yet"}
                 </p>
-                <button onClick={onOpenAddJob} className="jt-btn-primary py-2 px-4 text-xs">
-                  <Plus size={14} />
-                  <span>Add First Application</span>
-                </button>
+                <p className="mt-1 text-[13px] max-w-xs mx-auto" style={{ color: "var(--text-muted)" }}>
+                  {search || filterStatus !== "All"
+                    ? "Try clearing your search or choosing another stage."
+                    : "Add your first role to start tracking progress and interviews."}
+                </p>
+                {search || filterStatus !== "All" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setFilterStatus("All");
+                    }}
+                    className="jt-btn-secondary mt-4"
+                  >
+                    Clear filters
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => onOpenAddJob?.()} className="jt-btn-primary mt-4">
+                    <Plus size={14} />
+                    <span>Add application</span>
+                  </button>
+                )}
               </div>
             ) : (
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-white/[0.06] text-[11px] font-semibold text-slate-400 uppercase tracking-wider bg-white/[0.01]">
-                    <th className="px-5 py-3">Role & Company</th>
-                    <th className="px-4 py-3">Stage</th>
-                    <th className="px-4 py-3 hidden sm:table-cell">Salary / Location</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
+                  <tr
+                    className="border-b text-[11px] font-medium uppercase tracking-wider"
+                    style={{
+                      borderColor: "var(--border)",
+                      color: "var(--text-muted)",
+                      backgroundColor: "var(--bg-subtle)"
+                    }}
+                  >
+                    <th className="px-5 py-2.5">Role</th>
+                    <th className="px-4 py-2.5">Stage</th>
+                    <th className="px-4 py-2.5 hidden md:table-cell">Details</th>
+                    <th className="px-4 py-2.5 hidden sm:table-cell">Added</th>
+                    <th className="px-4 py-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.04]">
-                  {filteredJobs.map((job) => (
-                    <tr
-                      key={job._id}
-                      className="hover:bg-white/[0.02] transition-colors group cursor-pointer"
-                      onClick={() => setSelectedJobDetails(job)}
-                    >
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-xs font-bold text-white shrink-0">
-                            {job.company.substring(0, 2).toUpperCase()}
+                <tbody className="divide-y" style={{ borderColor: "var(--border)" }}>
+                  {recentJobs.map((job) => {
+                    const monogram = getCompanyMonogramStyle(job.company, isDark);
+                    const meta = getStatusMeta(job.status);
+                    const jobUrl = safeUrl(job.link);
+                    return (
+                      <tr
+                        key={job._id}
+                        onClick={() => setSelectedJob(job)}
+                        className="cursor-pointer transition-colors hover:bg-[var(--bg-subtle)] group"
+                        style={{ borderColor: "var(--border)" }}
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className="w-8 h-8 rounded-md flex items-center justify-center text-[11px] font-semibold shrink-0"
+                              style={{ backgroundColor: monogram.bg, color: monogram.fg }}
+                            >
+                              {getInitials(job.company)}
+                            </div>
+                            <div className="min-w-0">
+                              <p
+                                className="text-[13px] font-medium truncate"
+                                style={{ color: "var(--text-primary)" }}
+                              >
+                                {job.title}
+                              </p>
+                              <p className="text-[12px] truncate" style={{ color: "var(--text-muted)" }}>
+                                {job.company}
+                              </p>
+                            </div>
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-white truncate group-hover:text-indigo-300 transition-colors">
-                              {job.title}
-                            </p>
-                            <p className="text-[11px] text-slate-400 truncate mt-0.5">
-                              {job.company}
-                            </p>
+                        </td>
+
+                        <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
+                          <select
+                            value={job.status}
+                            onChange={(e) => handleUpdateStatus(job._id, e.target.value)}
+                            className={`jt-badge ${meta.badgeClass} cursor-pointer outline-none pr-1.5`}
+                            aria-label={`Stage for ${job.title}`}
+                          >
+                            {STATUSES.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+
+                        <td className="px-4 py-3.5 hidden md:table-cell text-[12px]" style={{ color: "var(--text-secondary)" }}>
+                          <span className="truncate block max-w-[180px]">
+                            {[job.salary, job.location].filter(Boolean).join(" · ") || "—"}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3.5 hidden sm:table-cell text-[12px] tabular-nums whitespace-nowrap" style={{ color: "var(--text-muted)" }}>
+                          {formatShortDate(job.createdAt || job.date)}
+                        </td>
+
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                          <div className="inline-flex items-center gap-0.5 opacity-80 group-hover:opacity-100">
+                            {jobUrl && (
+                              <a
+                                href={jobUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="p-1.5 rounded-md hover:bg-[var(--bg-hover)]"
+                                style={{ color: "var(--text-muted)" }}
+                                title="Open posting"
+                                aria-label="Open posting"
+                              >
+                                <ExternalLink size={14} />
+                              </a>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setJobToEdit(job)}
+                              className="p-1.5 rounded-md hover:bg-[var(--bg-hover)]"
+                              style={{ color: "var(--text-muted)" }}
+                              title="Edit"
+                              aria-label="Edit"
+                            >
+                              <Pencil size={14} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTargetId(job._id)}
+                              className="p-1.5 rounded-md hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                              style={{ color: "var(--text-muted)" }}
+                              title="Delete"
+                              aria-label="Delete"
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           </div>
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
-                        <select
-                          value={job.status}
-                          onChange={(e) => handleUpdateStatus(job._id, e.target.value)}
-                          className={`text-[11px] font-bold px-2.5 py-1 rounded-lg cursor-pointer outline-none ${
-                            STATUS_BADGES[job.status] || "badge-applied"
-                          }`}
-                        >
-                          <option value="Wishlist" className="bg-[#0B0E17] text-slate-300">Wishlist</option>
-                          <option value="Applied" className="bg-[#0B0E17] text-blue-300">Applied</option>
-                          <option value="OA" className="bg-[#0B0E17] text-purple-300">OA</option>
-                          <option value="Interview" className="bg-[#0B0E17] text-amber-300">Interview</option>
-                          <option value="Offer" className="bg-[#0B0E17] text-emerald-300">Offer</option>
-                          <option value="Rejected" className="bg-[#0B0E17] text-rose-300">Rejected</option>
-                        </select>
-                      </td>
-
-                      <td className="px-4 py-3.5 hidden sm:table-cell text-xs text-slate-300">
-                        <div className="truncate max-w-[180px]">
-                          {job.salary ? <span className="text-emerald-400 font-medium">{job.salary}</span> : null}
-                          {job.salary && job.location ? " • " : null}
-                          {job.location ? <span className="text-slate-400">{job.location}</span> : null}
-                          {!job.salary && !job.location && <span className="text-slate-600">—</span>}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-end gap-1">
-                          <button
-                            onClick={() => setSelectedJobDetails(job)}
-                            className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/[0.06] transition-colors"
-                            title="View Details"
-                          >
-                            <Eye size={14} />
-                          </button>
-                          <button
-                            onClick={() => setJobToEdit(job)}
-                            className="p-1.5 text-slate-400 hover:text-indigo-400 rounded-lg hover:bg-indigo-500/10 transition-colors"
-                            title="Edit"
-                          >
-                            <Edit2 size={14} />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteJob(job._id)}
-                            className="p-1.5 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-rose-500/10 transition-colors"
-                            title="Delete"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}
           </div>
+
+          {total > 8 && (
+            <div
+              className="px-5 py-3 border-t flex items-center justify-between text-[12px]"
+              style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-subtle)" }}
+            >
+              <span className="tabular-nums" style={{ color: "var(--text-muted)" }}>
+                Showing {recentJobs.length} of {total}
+              </span>
+              <Link to="/applications" className="font-medium hover:underline" style={{ color: "var(--accent)" }}>
+                View all applications
+              </Link>
+            </div>
+          )}
         </div>
 
-        {/* Right 4 Cols: Upcoming Interviews & Analytics Widget */}
+        {/* Right Column */}
         <div className="lg:col-span-4 space-y-6">
-          
-          {/* Upcoming Interviews Widget */}
-          <div className="jt-card p-5">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <Clock size={16} className="text-amber-400" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                  Upcoming Interviews
-                </h3>
-              </div>
-              <Link to="/calendar" className="text-[11px] text-indigo-400 hover:underline">
-                View Calendar
+          {/* Upcoming interviews */}
+          <div className="jt-card overflow-hidden">
+            <div
+              className="px-5 py-4 border-b flex items-center justify-between"
+              style={{ borderColor: "var(--border)" }}
+            >
+              <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                Upcoming interviews
+              </h3>
+              <Link to="/calendar" className="text-[12px] font-medium hover:underline" style={{ color: "var(--accent)" }}>
+                Calendar
               </Link>
             </div>
 
             {upcomingInterviews.length === 0 ? (
-              <div className="p-6 text-center text-slate-500 bg-white/[0.02] rounded-xl border border-white/[0.04]">
-                <Calendar size={20} className="mx-auto mb-2 text-slate-600" />
-                <p className="text-xs">No upcoming interviews scheduled</p>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  Schedule one by editing any application
+              <div className="p-6 text-center">
+                <Calendar size={20} className="mx-auto mb-2" style={{ color: "var(--text-muted)" }} />
+                <p className="text-[13px]" style={{ color: "var(--text-secondary)" }}>
+                  No interviews scheduled
+                </p>
+                <p className="text-[12px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                  Add an interview date when editing any application.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5">
-                {upcomingInterviews.slice(0, 3).map((item) => {
-                  const daysLeft = getDaysDiff(item.interviewDate);
+              <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+                {upcomingInterviews.slice(0, 4).map((item) => {
+                  const days = getDaysUntil(item.interviewDate);
+                  const isSoon = days !== null && days <= 1;
                   return (
-                    <div
+                    <button
                       key={item._id}
-                      onClick={() => setSelectedJobDetails(item)}
-                      className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] hover:bg-white/[0.05] transition-colors cursor-pointer"
+                      type="button"
+                      onClick={() => setSelectedJob(item)}
+                      className="w-full text-left px-5 py-3.5 transition-colors hover:bg-[var(--bg-subtle)] block"
+                      style={{ borderColor: "var(--border)" }}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h4 className="text-xs font-bold text-white truncate">{item.title}</h4>
-                          <p className="text-[11px] text-slate-400">{item.company}</p>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                            {item.company}
+                          </p>
+                          <p className="text-[12px] truncate" style={{ color: "var(--text-secondary)" }}>
+                            {item.title}
+                          </p>
                         </div>
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            daysLeft === 0
-                              ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
-                              : daysLeft === 1
-                              ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                              : "bg-indigo-500/20 text-indigo-400 border border-indigo-500/30"
-                          }`}
+                          className={`jt-badge shrink-0 ${isSoon ? "badge-interview" : "badge-wishlist"}`}
                         >
-                          {daysLeft === 0 ? "Today" : daysLeft === 1 ? "Tomorrow" : `In ${daysLeft} days`}
+                          {formatRelativeDay(days)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-3 text-[11px] text-slate-400 mt-2">
-                        <span>{new Date(item.interviewDate).toLocaleDateString()}</span>
-                        {item.interviewTime && <span>• {item.interviewTime}</span>}
-                        <span>• {item.interviewType || "Video call"}</span>
-                      </div>
-                    </div>
+                      <p className="mt-1.5 text-[12px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+                        {formatShortDate(item.interviewDate)}
+                        {item.interviewTime ? ` · ${item.interviewTime}` : ""}
+                        {item.interviewType ? ` · ${item.interviewType}` : ""}
+                      </p>
+                    </button>
                   );
                 })}
               </div>
             )}
           </div>
 
-          {/* Status Breakdown Donut Chart */}
+          {/* 6-month velocity spark area */}
           <div className="jt-card p-5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200 mb-4">
-              Status Breakdown
-            </h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                6-month activity
+              </h3>
+              <Link to="/analytics" className="text-[12px] font-medium hover:underline" style={{ color: "var(--accent)" }}>
+                Details
+              </Link>
+            </div>
 
-            {pieData.length === 0 ? (
-              <div className="h-44 flex items-center justify-center text-xs text-slate-500">
-                No application data yet
-              </div>
-            ) : (
-              <div className="h-48 relative">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={pieData}
-                      innerRadius={52}
-                      outerRadius={75}
-                      paddingAngle={4}
-                      dataKey="value"
-                      stroke="none"
-                    >
-                      {pieData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#0B0E17",
-                        borderColor: "rgba(255,255,255,0.1)",
-                        borderRadius: "8px",
-                        fontSize: "12px",
-                        color: "#FFF"
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                {/* Center total overlay */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-2xl font-bold text-white leading-none">{totalApplications}</span>
-                  <span className="text-[10px] text-slate-400 uppercase tracking-wider mt-0.5">Total</span>
-                </div>
-              </div>
-            )}
+            <div className="h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={timelineData} margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
+                  <defs>
+                    <linearGradient id="dashActivityFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={accentColor} stopOpacity={0.18} />
+                      <stop offset="95%" stopColor={accentColor} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    stroke="var(--text-muted)"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    stroke="var(--text-muted)"
+                    fontSize={11}
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={false}
+                  />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "var(--bg-surface)",
+                      borderColor: "var(--border)",
+                      borderRadius: "8px",
+                      fontSize: "12px",
+                      color: "var(--text-primary)",
+                      boxShadow: "var(--shadow-md)"
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="applications"
+                    name="Applications"
+                    stroke={accentColor}
+                    strokeWidth={2}
+                    fill="url(#dashActivityFill)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Details Modal */}
+      {/* Details Drawer */}
       <ApplicationDetailsModal
-        isOpen={!!selectedJobDetails}
-        onClose={() => setSelectedJobDetails(null)}
-        job={selectedJobDetails}
+        key={selectedJob?._id || "closed"}
+        isOpen={Boolean(selectedJob)}
+        onClose={() => setSelectedJob(null)}
+        job={selectedJob}
         onUpdateStatus={handleUpdateStatus}
+        onSaveNotes={handleSaveNotes}
         onEdit={(job) => {
-          setSelectedJobDetails(null);
+          setSelectedJob(null);
           setJobToEdit(job);
         }}
-        onDelete={handleDeleteJob}
+        onDelete={(id) => setDeleteTargetId(id)}
       />
 
-      {/* Edit Job Modal */}
+      {/* Edit Modal */}
       <AddEditJobModal
-        isOpen={!!jobToEdit}
+        key={`dash-edit-${jobToEdit?._id || "closed"}`}
+        isOpen={Boolean(jobToEdit)}
         onClose={() => setJobToEdit(null)}
         initialData={jobToEdit}
         onSave={handleSaveJob}
+      />
+
+      {/* Delete Confirm */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteTargetId)}
+        title="Delete application?"
+        description="This removes the application and its notes from your tracker permanently."
+        confirmLabel="Delete"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTargetId(null)}
       />
     </div>
   );

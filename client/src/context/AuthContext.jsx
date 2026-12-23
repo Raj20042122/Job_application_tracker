@@ -1,40 +1,57 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState, useEffect, useCallback } from "react";
 import api from "../services/api";
 import toast from "react-hot-toast";
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem("jt_token") || null);
-  const [loading, setLoading] = useState(true);
-
-  // Initialize session on mount
-  useEffect(() => {
-    const initAuth = async () => {
-      const savedToken = localStorage.getItem("jt_token");
+  const [user, setUser] = useState(() => {
+    try {
       const savedUser = localStorage.getItem("jt_user");
+      return savedUser ? JSON.parse(savedUser) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [token, setToken] = useState(() => localStorage.getItem("jt_token") || null);
+  const [loading, setLoading] = useState(() => {
+    return !!(localStorage.getItem("jt_token") && localStorage.getItem("jt_user"));
+  });
 
-      if (savedToken && savedUser) {
-        try {
-          setUser(JSON.parse(savedUser));
-          setToken(savedToken);
-          // Verify with backend silently
-          const res = await api.get("/auth/me");
-          if (res.data.user) {
-            setUser(res.data.user);
-            localStorage.setItem("jt_user", JSON.stringify(res.data.user));
-          }
-        } catch (err) {
-          console.warn("Session verification failed, logging out:", err.message);
-          logout();
-        }
-      }
-      setLoading(false);
-    };
-
-    initAuth();
+  const clearSession = useCallback(() => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem("jt_token");
+    localStorage.removeItem("jt_user");
   }, []);
+
+  useEffect(() => {
+    const savedToken = localStorage.getItem("jt_token");
+    if (!savedToken) return;
+
+    let cancelled = false;
+    api
+      .get("/auth/me")
+      .then((res) => {
+        if (!cancelled && res.data.user) {
+          setUser(res.data.user);
+          localStorage.setItem("jt_user", JSON.stringify(res.data.user));
+        }
+      })
+      .catch((err) => {
+        console.warn("Session verification failed:", err.message);
+        if (!cancelled) {
+          clearSession();
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [clearSession]);
 
   const handleAuthSuccess = (data) => {
     const { token: receivedToken, user: receivedUser } = data;
@@ -48,7 +65,8 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.post("/auth/login", { email, password });
       handleAuthSuccess(res.data);
-      toast.success(`Welcome back, ${res.data.user.name.split(" ")[0]}!`);
+      const firstName = res.data.user.name?.split(" ")[0] || "there";
+      toast.success(`Welcome back, ${firstName}`);
       return { success: true };
     } catch (err) {
       const msg = err.response?.data?.msg || "Login failed. Please check your credentials.";
@@ -61,7 +79,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.post("/auth/register", { name, email, password });
       handleAuthSuccess(res.data);
-      toast.success("Account created successfully!");
+      toast.success("Account created");
       return { success: true };
     } catch (err) {
       const msg = err.response?.data?.msg || "Registration failed. Please try again.";
@@ -74,7 +92,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.post("/auth/google", { credential });
       handleAuthSuccess(res.data);
-      toast.success(`Signed in with Google as ${res.data.user.name}`);
+      toast.success(`Signed in as ${res.data.user.name}`);
       return { success: true };
     } catch (err) {
       const msg = err.response?.data?.msg || "Google sign-in failed.";
@@ -87,7 +105,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const res = await api.post("/auth/demo");
       handleAuthSuccess(res.data);
-      toast.success("Logged in as Demo Professional!");
+      toast.success("Signed in to demo workspace");
       return { success: true };
     } catch (err) {
       const msg = err.response?.data?.msg || "Failed to start demo session.";
@@ -96,12 +114,11 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = () => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem("jt_token");
-    localStorage.removeItem("jt_user");
-    toast.success("Logged out successfully");
+  const logout = ({ silent = false } = {}) => {
+    clearSession();
+    if (!silent) {
+      toast.success("Signed out");
+    }
   };
 
   const updateUser = (updatedUser) => {
@@ -129,6 +146,7 @@ export const AuthProvider = ({ children }) => {
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (!context) {

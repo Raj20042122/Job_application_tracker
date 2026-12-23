@@ -1,86 +1,162 @@
-import React from "react";
-import { UploadCloud, FileText, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { Upload, FileText, X } from "lucide-react";
+import toast from "react-hot-toast";
+
+const MAX_BYTES = 5 * 1024 * 1024;
 
 const UploadZone = ({ onFileSelect, jobDescription, setJobDescription, onAnalyze, file }) => {
+  const [dragging, setDragging] = useState(false);
+
+  const validateAndSelect = (selected) => {
+    if (!selected) return;
+    if (selected.type !== "application/pdf" && !selected.name.toLowerCase().endsWith(".pdf")) {
+      toast.error("Please choose a PDF file");
+      return;
+    }
+    if (selected.size > MAX_BYTES) {
+      toast.error("PDF must be 5 MB or smaller");
+      return;
+    }
+    onFileSelect(selected);
+  };
+
   const handleDrop = (e) => {
     e.preventDefault();
-    const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile && droppedFile.type === "application/pdf") {
-      onFileSelect(droppedFile);
-    }
+    setDragging(false);
+    validateAndSelect(e.dataTransfer.files?.[0]);
   };
 
   const handleChange = (e) => {
-    const selectedFile = e.target.files[0];
-    if (selectedFile && selectedFile.type === "application/pdf") {
-      onFileSelect(selectedFile);
-    }
+    validateAndSelect(e.target.files?.[0]);
+    e.target.value = "";
+  };
+
+  const formatSize = (bytes) => {
+    if (!bytes) return "";
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
   };
 
   return (
     <div className="max-w-2xl mx-auto w-full space-y-6">
-      <div className="text-center mb-6">
-        <h2 className="text-2xl font-bold text-white tracking-tight mb-1.5">
-          ATS Resume Analyzer
+      <div>
+        <h2
+          className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+          style={{ color: "var(--text-primary)" }}
+        >
+          Resume check
         </h2>
-        <p className="text-xs sm:text-sm text-slate-400">
-          Upload your resume to get keyword analysis, section compliance, and ATS scoring.
+        <p className="mt-1.5 text-[13px]" style={{ color: "var(--text-secondary)" }}>
+          Upload a PDF to review section coverage, formatting, and keyword match against a target role.
         </p>
       </div>
 
-      {/* Upload Drop Zone */}
+      {/* Dropzone */}
       <div
-        onDragOver={(e) => e.preventDefault()}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center transition-all cursor-pointer relative ${
-          file
-            ? "border-indigo-500/50 bg-indigo-500/5"
-            : "border-white/[0.1] bg-[#0C101A] hover:border-indigo-500/40 hover:bg-white/[0.02]"
-        }`}
+        className="jt-card p-8 sm:p-10 text-center relative transition-colors"
+        style={{
+          borderStyle: "dashed",
+          borderColor: dragging || file ? "var(--accent)" : "var(--border-strong)",
+          backgroundColor: dragging ? "var(--accent-soft)" : "var(--bg-surface)"
+        }}
       >
-        <input
-          type="file"
-          accept=".pdf"
-          onChange={handleChange}
-          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-          aria-label="Upload Resume PDF"
-        />
-        <div className="flex flex-col items-center justify-center space-y-3 pointer-events-none">
-          <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shadow-[0_0_20px_rgba(99,102,241,0.2)]">
-            {file ? <FileText size={26} /> : <UploadCloud size={26} />}
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-white">
-              {file ? file.name : "Drop your PDF resume here or click to browse"}
+        {!file ? (
+          <>
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={handleChange}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              aria-label="Upload resume PDF"
+            />
+            <div
+              className="w-11 h-11 rounded-lg border mx-auto flex items-center justify-center mb-3"
+              style={{
+                backgroundColor: "var(--bg-subtle)",
+                borderColor: "var(--border)",
+                color: "var(--text-secondary)"
+              }}
+            >
+              <Upload size={19} />
+            </div>
+            <p className="text-[14px] font-medium" style={{ color: "var(--text-primary)" }}>
+              Drop your PDF here, or click to browse
             </p>
-            <p className="text-xs text-slate-400 mt-1">PDF format only • Max 5MB</p>
+            <p className="mt-1 text-[12px]" style={{ color: "var(--text-muted)" }}>
+              PDF format · up to 5 MB · analyzed on upload and never stored
+            </p>
+          </>
+        ) : (
+          <div className="flex items-center justify-between gap-4 max-w-md mx-auto text-left">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-10 h-10 rounded-lg border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: "var(--accent-soft)",
+                  borderColor: "var(--accent-border)",
+                  color: "var(--accent)"
+                }}
+              >
+                <FileText size={18} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[13px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                  {file.name}
+                </p>
+                <p className="text-[12px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+                  PDF · {formatSize(file.size)}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onFileSelect(null)}
+              className="p-1.5 rounded-md hover:bg-[var(--bg-subtle)] shrink-0"
+              style={{ color: "var(--text-muted)" }}
+              title="Remove file"
+              aria-label="Remove selected file"
+            >
+              <X size={16} />
+            </button>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Optional Job Description */}
-      <div className="jt-card p-5">
-        <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-          Target Job Description (Optional for Keyword Match)
+      <div className="jt-card p-5 space-y-2">
+        <label htmlFor="jd-input" className="jt-label mb-0">
+          Job description <span style={{ color: "var(--text-muted)" }}>(optional)</span>
         </label>
+        <p className="text-[12px]" style={{ color: "var(--text-muted)" }}>
+          Paste a posting to compare your resume against its specific keywords.
+        </p>
         <textarea
-          rows={4}
-          className="jt-input resize-none text-xs leading-relaxed"
-          placeholder="Paste the job requirements to match critical ATS keywords and skills..."
+          id="jd-input"
+          rows={5}
+          className="jt-input resize-y leading-relaxed"
+          placeholder="Paste requirements, responsibilities, or preferred skills…"
           value={jobDescription}
           onChange={(e) => setJobDescription(e.target.value)}
         />
       </div>
 
-      {/* Action Button */}
-      <button
-        onClick={onAnalyze}
-        disabled={!file}
-        className="jt-btn-primary w-full py-3 text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
-      >
-        <Sparkles size={16} />
-        <span>Analyze Resume with ATS Scanner</span>
-      </button>
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onAnalyze}
+          disabled={!file}
+          className="jt-btn-primary px-5 py-2.5"
+        >
+          Run check
+        </button>
+      </div>
     </div>
   );
 };

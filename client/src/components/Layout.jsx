@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState, useCallback } from "react";
 import { Outlet } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
@@ -9,46 +9,49 @@ import toast from "react-hot-toast";
 const Layout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [defaultStatus, setDefaultStatus] = useState("Applied");
+
+  const openAddJob = useCallback((status = "Applied") => {
+    setDefaultStatus(typeof status === "string" ? status : "Applied");
+    setIsAddModalOpen(true);
+  }, []);
 
   const handleCreateJob = async (jobData) => {
     try {
       await api.post("/jobs", jobData);
-      toast.success("Job application created!");
+      toast.success("Application added");
       setIsAddModalOpen(false);
-      // Dispatch custom event to tell child pages to refresh
       window.dispatchEvent(new CustomEvent("job-updated"));
     } catch (err) {
-      toast.error(err.response?.data?.msg || "Failed to create application.");
+      toast.error(err.response?.data?.msg || "Failed to add application");
       throw err;
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#080B11] text-[#F1F5F9] flex">
-      {/* Sidebar */}
-      <Sidebar
-        isOpen={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        onOpenAddJob={() => setIsAddModalOpen(true)}
-      />
+    <div
+      className="min-h-screen flex"
+      style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
+    >
+      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
+      <div className="flex-1 flex flex-col min-w-0 lg:pl-60">
         <Header
           onOpenSidebar={() => setSidebarOpen(true)}
-          onOpenAddJob={() => setIsAddModalOpen(true)}
+          onOpenAddJob={openAddJob}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
-          <Outlet context={{ onOpenAddJob: () => setIsAddModalOpen(true) }} />
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 max-w-[1360px] w-full mx-auto">
+          <Outlet context={{ onOpenAddJob: openAddJob }} />
         </main>
       </div>
 
-      {/* Global Add Application Modal */}
       <AddEditJobModal
+        key={`global-add-${isAddModalOpen ? defaultStatus : "closed"}`}
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onSave={handleCreateJob}
+        defaultStatus={defaultStatus}
       />
     </div>
   );

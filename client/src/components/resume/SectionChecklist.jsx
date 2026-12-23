@@ -1,40 +1,58 @@
-import React from 'react';
-import { CheckCircle2, XCircle, ListChecks } from 'lucide-react';
+import { Check, X } from "lucide-react";
 
-const SectionChecklist = ({ sections }) => {
-  const sectionLabels = {
-    contact: "Contact Information",
-    summary: "Professional Summary",
-    skills: "Skills / Technologies",
-    experience: "Work Experience",
-    education: "Education",
-    projects: "Projects / Portfolio",
-    certifications: "Certifications"
-  };
+const SECTION_LABELS = {
+  contact: "Contact details",
+  summary: "Professional summary",
+  skills: "Skills / tools",
+  experience: "Work experience",
+  education: "Education",
+  projects: "Projects / portfolio",
+  certifications: "Certifications"
+};
+
+const SectionChecklist = ({ sections = {} }) => {
+  const entries = Object.entries(sections);
 
   return (
-    <div className="bg-[#1e293b] border border-[#334155] rounded-xl p-6 shadow-sm">
-      <h3 className="text-[15px] font-bold text-[#f1f5f9] flex items-center gap-3 mb-6">
-        <ListChecks size={18} className="text-[#94a3b8]" />
-        Required Sections
-      </h3>
-      <div className="space-y-3">
-        {Object.entries(sections).map(([key, present]) => (
-          <div 
-            key={key} 
-            className={`flex items-center justify-between p-3.5 rounded-lg border transition-colors ${
-              present 
-                ? 'bg-transparent border-[#334155]' 
-                : 'bg-[#ef4444]/5 border-[#ef4444]/20'
-            }`}
+    <div className="jt-card overflow-hidden">
+      <div
+        className="px-5 py-4 border-b flex items-center justify-between"
+        style={{ borderColor: "var(--border)" }}
+      >
+        <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+          Standard sections
+        </h3>
+        <span className="text-[12px] tabular-nums" style={{ color: "var(--text-muted)" }}>
+          {entries.filter(([, ok]) => ok).length} of {entries.length} found
+        </span>
+      </div>
+
+      <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+        {entries.map(([key, present]) => (
+          <div
+            key={key}
+            className="px-5 py-3 flex items-center justify-between text-[13px]"
+            style={{ borderColor: "var(--border)" }}
           >
-            <span className={`text-[13px] font-medium ${present ? 'text-[#94a3b8]' : 'text-[#ef4444]'}`}>
-              {sectionLabels[key]}
+            <span style={{ color: present ? "var(--text-primary)" : "var(--text-secondary)" }}>
+              {SECTION_LABELS[key] || key}
             </span>
             {present ? (
-              <CheckCircle2 size={16} className="text-[#22c55e]" />
+              <span
+                className="inline-flex items-center gap-1 text-[12px] font-medium"
+                style={{ color: "var(--status-offer)" }}
+              >
+                <Check size={14} />
+                Found
+              </span>
             ) : (
-              <XCircle size={16} className="text-[#ef4444]" />
+              <span
+                className="inline-flex items-center gap-1 text-[12px] font-medium"
+                style={{ color: "var(--status-rejected)" }}
+              >
+                <X size={14} />
+                Missing
+              </span>
             )}
           </div>
         ))}

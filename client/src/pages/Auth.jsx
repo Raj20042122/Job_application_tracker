@@ -1,24 +1,36 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { Briefcase, ArrowRight, Sparkles, CheckCircle2, Shield, Lock, Mail, User, AlertCircle } from "lucide-react";
+import { useTheme } from "../context/ThemeContext";
+import { Briefcase, Eye, EyeOff, Sun, Moon, AlertCircle, X, Check } from "lucide-react";
 import toast from "react-hot-toast";
 
+const SAMPLE_ROWS = [
+  { company: "Stripe", role: "Full Stack Engineer", status: "Interview", badge: "badge-interview", meta: "Thu, 2:00 PM" },
+  { company: "Linear", role: "Frontend Engineer", status: "Assessment", badge: "badge-oa", meta: "Due in 3 days" },
+  { company: "Datadog", role: "Staff Software Engineer", status: "Offer", badge: "badge-offer", meta: "$195k + equity" },
+  { company: "Vercel", role: "Product Engineer", status: "Applied", badge: "badge-applied", meta: "May 12" }
+];
+
 const Auth = () => {
-  const [isLogin, setIsLogin] = useState(true);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { login, register, loginWithGoogle, demoLogin, isAuthenticated } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
+
+  const isLogin = location.pathname !== "/register";
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showGoogleHelp, setShowGoogleHelp] = useState(false);
-
-  const { login, register, loginWithGoogle, demoLogin, isAuthenticated } = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
+  const googleBtnRef = useRef(null);
 
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+  const hasGoogleClient = Boolean(googleClientId && googleClientId !== "YOUR_GOOGLE_CLIENT_ID");
 
-  // If already logged in, redirect
   useEffect(() => {
     if (isAuthenticated) {
       const from = location.state?.from?.pathname || "/";
@@ -26,297 +38,391 @@ const Auth = () => {
     }
   }, [isAuthenticated, navigate, location]);
 
-  // Initialize Google Sign-In SDK if available
   useEffect(() => {
-    if (window.google?.accounts?.id && googleClientId && googleClientId !== "YOUR_GOOGLE_CLIENT_ID") {
-      try {
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
-          callback: async (response) => {
-            if (response.credential) {
-              setLoading(true);
-              await loginWithGoogle(response.credential);
-              setLoading(false);
-            }
+    if (!hasGoogleClient || !window.google?.accounts?.id || !googleBtnRef.current) return;
+    try {
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: async (response) => {
+          if (response.credential) {
+            setLoading(true);
+            await loginWithGoogle(response.credential);
+            setLoading(false);
           }
-        });
-
-        const btnContainer = document.getElementById("googleSignInBtn");
-        if (btnContainer) {
-          window.google.accounts.id.renderButton(btnContainer, {
-            theme: "filled_black",
-            size: "large",
-            width: 380,
-            text: "continue_with",
-            shape: "pill"
-          });
         }
-      } catch (err) {
-        console.warn("Google Sign-In initialization error:", err);
-      }
+      });
+
+      googleBtnRef.current.innerHTML = "";
+      window.google.accounts.id.renderButton(googleBtnRef.current, {
+        theme: isDark ? "filled_black" : "outline",
+        size: "large",
+        text: "continue_with",
+        shape: "rectangular",
+        width: Math.min(360, googleBtnRef.current.offsetWidth || 340)
+      });
+    } catch (err) {
+      console.warn("Google Sign-In init error:", err);
     }
-  }, [googleClientId, isLogin]);
+  }, [hasGoogleClient, googleClientId, isDark, isLogin, loginWithGoogle]);
+
+  const switchMode = (toLogin) => {
+    navigate(toLogin ? "/login" : "/register", { replace: true });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-
     if (isLogin) {
       const res = await login(email, password);
-      if (res.success) {
-        navigate("/");
-      }
+      if (res.success) navigate("/");
     } else {
       if (!name.trim()) {
-        toast.error("Please enter your name");
+        toast.error("Please enter your full name");
         setLoading(false);
         return;
       }
       const res = await register(name, email, password);
-      if (res.success) {
-        navigate("/");
-      }
+      if (res.success) navigate("/");
     }
     setLoading(false);
   };
 
-  const handleDemoClick = async () => {
+  const handleDemo = async () => {
     setLoading(true);
     const res = await demoLogin();
-    if (res.success) {
-      navigate("/");
-    }
+    if (res.success) navigate("/");
     setLoading(false);
-  };
-
-  const handleGoogleClick = () => {
-    if (!googleClientId || googleClientId === "YOUR_GOOGLE_CLIENT_ID") {
-      setShowGoogleHelp(true);
-      return;
-    }
-
-    if (window.google?.accounts?.id) {
-      window.google.accounts.id.prompt();
-    } else {
-      setShowGoogleHelp(true);
-    }
   };
 
   return (
-    <div className="min-h-screen bg-[#080B11] flex flex-col justify-center items-center px-4 py-12 relative overflow-hidden selection:bg-indigo-500/30 selection:text-indigo-200">
-      {/* Background Decorative Gradients */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[350px] bg-indigo-600/10 rounded-full blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-1/4 left-1/3 w-[450px] h-[300px] bg-purple-600/10 rounded-full blur-[120px] pointer-events-none" />
-
-      {/* Main Container */}
-      <div className="w-full max-w-md relative z-10">
-        
-        {/* Brand Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white/[0.04] border border-white/10 mb-4 shadow-sm">
-            <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-indigo-600 to-purple-500 flex items-center justify-center text-white shadow-[0_0_12px_rgba(99,102,241,0.5)]">
-              <Briefcase size={14} strokeWidth={2.5} />
-            </div>
-            <span className="text-xs font-semibold text-slate-200 tracking-wide">JobTracker OS</span>
+    <div
+      className="min-h-screen grid grid-cols-1 lg:grid-cols-12"
+      style={{ backgroundColor: "var(--bg-canvas)", color: "var(--text-primary)" }}
+    >
+      {/* Left editorial showcase panel (desktop) */}
+      <div
+        className="hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-12 xl:p-16 border-r"
+        style={{ backgroundColor: "var(--bg-sidebar)", borderColor: "var(--border)" }}
+      >
+        <div className="flex items-center gap-2.5">
+          <div
+            className="w-7 h-7 rounded-md flex items-center justify-center"
+            style={{ backgroundColor: "var(--btn-primary-bg)", color: "var(--btn-primary-text)" }}
+          >
+            <Briefcase size={14} strokeWidth={2.2} />
           </div>
-          
-          <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            {isLogin ? "Welcome back" : "Create your account"}
-          </h1>
-          <p className="text-sm text-slate-400 mt-1.5">
-            {isLogin 
-              ? "Track your applications, interview pipelines, and offers"
-              : "Start organizing your dream job search in minutes"
-            }
-          </p>
+          <span className="text-[15px] font-semibold tracking-tight">JobTracker</span>
         </div>
 
-        {/* Card Container */}
-        <div className="jt-card p-6 sm:p-8 relative">
-          
-          {/* Google OAuth Button */}
-          <div className="space-y-3">
-            <div id="googleSignInBtn" className="w-full flex justify-center min-h-[44px]">
-              {/* Fallback button if Google script is loading or Client ID needs prompt */}
-              <button
-                type="button"
-                onClick={handleGoogleClick}
-                className="w-full py-2.5 px-4 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-white font-medium text-sm flex items-center justify-center gap-3 transition-all hover:border-white/20 active:scale-[0.99]"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                </svg>
-                Continue with Google
-              </button>
-            </div>
+        <div className="max-w-lg my-auto py-12">
+          <h1
+            className="font-serif-display text-[42px] xl:text-[48px] leading-[1.1] tracking-[-0.02em] font-normal"
+            style={{ color: "var(--text-primary)" }}
+          >
+            A quiet place to run your job search.
+          </h1>
+          <p
+            className="mt-5 text-[15px] leading-relaxed"
+            style={{ color: "var(--text-secondary)" }}
+          >
+            Replace scattered spreadsheets and browser tabs with one structured workspace for
+            applications, interview prep, and resume checks.
+          </p>
 
-            {/* Quick Demo Login Option */}
-            <button
-              type="button"
-              onClick={handleDemoClick}
-              disabled={loading}
-              className="w-full py-2 px-4 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 font-medium text-xs flex items-center justify-center gap-2 transition-all hover:text-white"
+          {/* Realistic minimal preview table */}
+          <div className="jt-card mt-10 overflow-hidden">
+            <div
+              className="px-4 py-2.5 border-b flex items-center justify-between text-[11px] font-medium"
+              style={{ borderColor: "var(--border)", color: "var(--text-muted)", backgroundColor: "var(--bg-subtle)" }}
             >
-              <Sparkles size={13} className="text-indigo-400" />
-              1-Click Demo Evaluation Login
-            </button>
-          </div>
-
-          {/* Divider */}
-          <div className="relative my-6 text-center">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-white/10"></div>
+              <span>Active pipeline</span>
+              <span className="tabular-nums">4 roles</span>
             </div>
-            <span className="relative px-3 bg-[#10141E] text-xs uppercase tracking-wider text-slate-500 font-medium">
-              Or with email
-            </span>
+            <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+              {SAMPLE_ROWS.map((row) => (
+                <div
+                  key={row.company}
+                  className="px-4 py-3 flex items-center justify-between gap-3"
+                  style={{ borderColor: "var(--border)" }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[13px] font-medium truncate" style={{ color: "var(--text-primary)" }}>
+                      {row.role}
+                    </p>
+                    <p className="text-[12px]" style={{ color: "var(--text-muted)" }}>
+                      {row.company}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-[12px] tabular-nums hidden sm:inline" style={{ color: "var(--text-muted)" }}>
+                      {row.meta}
+                    </span>
+                    <span className={`jt-badge ${row.badge}`}>{row.status}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px]" style={{ color: "var(--text-secondary)" }}>
+          <span className="flex items-center gap-1.5">
+            <Check size={14} style={{ color: "var(--accent)" }} />
+            Board &amp; table views
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Check size={14} style={{ color: "var(--accent)" }} />
+            Interview calendar
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Check size={14} style={{ color: "var(--accent)" }} />
+            PDF resume scoring
+          </span>
+          <span className="flex items-center gap-1.5">
+            <Check size={14} style={{ color: "var(--accent)" }} />
+            CSV export
+          </span>
+        </div>
+      </div>
+
+      {/* Right auth form panel */}
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between p-6 sm:p-10">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 lg:hidden">
+            <div
+              className="w-7 h-7 rounded-md flex items-center justify-center"
+              style={{ backgroundColor: "var(--btn-primary-bg)", color: "var(--btn-primary-text)" }}
+            >
+              <Briefcase size={14} strokeWidth={2.2} />
+            </div>
+            <span className="text-[15px] font-semibold tracking-tight">JobTracker</span>
+          </div>
+          <div className="hidden lg:block" />
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-2 rounded-lg border transition-colors hover:bg-[var(--bg-subtle)]"
+            style={{ borderColor: "var(--border)", color: "var(--text-secondary)" }}
+            aria-label="Toggle color theme"
+          >
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+        </div>
+
+        <div className="w-full max-w-sm mx-auto my-12">
+          <h2
+            className="font-serif-display text-[32px] leading-tight tracking-[-0.02em] font-normal"
+            style={{ color: "var(--text-primary)" }}
+          >
+            {isLogin ? "Sign in" : "Create an account"}
+          </h2>
+          <p className="mt-1.5 text-[13px]" style={{ color: "var(--text-secondary)" }}>
+            {isLogin
+              ? "Welcome back. Enter your details to continue."
+              : "Free to use. Track unlimited applications."}
+          </p>
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} className="mt-7 space-y-4">
             {!isLogin && (
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                  Full Name
+                <label htmlFor="auth-name" className="jt-label">
+                  Full name
                 </label>
-                <div className="relative">
-                  <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Jane Doe"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="jt-input pl-10"
-                  />
-                </div>
+                <input
+                  id="auth-name"
+                  type="text"
+                  required
+                  autoComplete="name"
+                  placeholder="Alex Morgan"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="jt-input py-2.5"
+                />
               </div>
             )}
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                Email Address
+              <label htmlFor="auth-email" className="jt-label">
+                Email address
               </label>
-              <div className="relative">
-                <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                <input
-                  type="email"
-                  required
-                  placeholder="name@company.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="jt-input pl-10"
-                />
-              </div>
+              <input
+                id="auth-email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="jt-input py-2.5"
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
+              <label htmlFor="auth-password" className="jt-label">
                 Password
               </label>
               <div className="relative">
-                <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
                 <input
-                  type="password"
+                  id="auth-password"
+                  type={showPassword ? "text" : "password"}
                   required
-                  placeholder="••••••••"
                   minLength={6}
+                  autoComplete={isLogin ? "current-password" : "new-password"}
+                  placeholder={isLogin ? "Enter your password" : "At least 6 characters"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="jt-input pl-10"
+                  className="jt-input py-2.5 pr-10"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-[var(--bg-subtle)]"
+                  style={{ color: "var(--text-muted)" }}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
               </div>
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="jt-btn-primary w-full py-3 mt-2 flex items-center justify-center gap-2"
+              className="jt-btn-primary w-full py-2.5 mt-1"
             >
-              {loading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                <>
-                  <span>{isLogin ? "Sign in" : "Create account"}</span>
-                  <ArrowRight size={16} />
-                </>
-              )}
+              {loading ? "Please wait…" : isLogin ? "Sign in" : "Create account"}
             </button>
           </form>
 
-          {/* Toggle between Login and Register */}
-          <div className="mt-6 pt-5 border-t border-white/5 text-center text-xs text-slate-400">
+          <div className="relative my-6 flex items-center">
+            <div className="flex-1 border-t" style={{ borderColor: "var(--border)" }} />
+            <span className="px-3 text-[12px]" style={{ color: "var(--text-muted)" }}>
+              or
+            </span>
+            <div className="flex-1 border-t" style={{ borderColor: "var(--border)" }} />
+          </div>
+
+          <div className="space-y-2.5">
+            {hasGoogleClient ? (
+              <div ref={googleBtnRef} className="w-full flex justify-center min-h-[40px]" />
+            ) : (
+              <button
+                type="button"
+                onClick={() => setShowGoogleHelp(true)}
+                className="jt-btn-secondary w-full py-2.5"
+              >
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                </svg>
+                <span>Continue with Google</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDemo}
+              disabled={loading}
+              className="jt-btn-secondary w-full py-2.5"
+              style={{
+                borderStyle: "dashed",
+                color: "var(--text-secondary)"
+              }}
+            >
+              Try with sample data
+            </button>
+          </div>
+
+          <p className="mt-7 text-center text-[13px]" style={{ color: "var(--text-secondary)" }}>
             {isLogin ? (
-              <p>
-                Don't have an account?{" "}
+              <>
+                New here?{" "}
                 <button
                   type="button"
-                  onClick={() => setIsLogin(false)}
-                  className="text-indigo-400 hover:text-indigo-300 font-semibold transition-colors"
+                  onClick={() => switchMode(false)}
+                  className="font-medium underline underline-offset-4 hover:opacity-80"
+                  style={{ color: "var(--text-primary)" }}
                 >
-                  Sign up free
+                  Create an account
                 </button>
-              </p>
+              </>
             ) : (
-              <p>
+              <>
                 Already have an account?{" "}
                 <button
                   type="button"
-                  onClick={() => setIsLogin(true)}
-                  className="text-indigo-400 hover:text-indigo-300 font-semibold transition-colors"
+                  onClick={() => switchMode(true)}
+                  className="font-medium underline underline-offset-4 hover:opacity-80"
+                  style={{ color: "var(--text-primary)" }}
                 >
                   Sign in
                 </button>
-              </p>
+              </>
             )}
-          </div>
+          </p>
         </div>
 
-        {/* Footer Security Badges */}
-        <div className="flex items-center justify-center gap-6 mt-6 text-xs text-slate-500 font-medium">
-          <div className="flex items-center gap-1.5">
-            <Shield size={13} className="text-emerald-400" />
-            <span>Encrypted JWT Sessions</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <CheckCircle2 size={13} className="text-indigo-400" />
-            <span>Zero Data Sharing</span>
-          </div>
-        </div>
+        <p className="text-[12px] text-center lg:text-left" style={{ color: "var(--text-muted)" }}>
+          Your applications stay private to your account.
+        </p>
       </div>
 
-      {/* Google OAuth Help Modal */}
+      {/* Google OAuth setup dialog */}
       {showGoogleHelp && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in">
-          <div className="jt-card p-6 max-w-md w-full border border-indigo-500/30 shadow-2xl">
-            <div className="flex items-center gap-3 mb-3 text-indigo-400">
-              <AlertCircle size={22} />
-              <h3 className="text-base font-bold text-white">Google OAuth Setup</h3>
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: "var(--bg-overlay)", backdropFilter: "blur(3px)" }}
+          onClick={() => setShowGoogleHelp(false)}
+        >
+          <div
+            className="jt-card max-w-md w-full p-6 animate-modal"
+            style={{ boxShadow: "var(--shadow-lg)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AlertCircle size={18} style={{ color: "var(--accent)" }} />
+                <h3 className="text-[15px] font-semibold">Google sign-in isn&apos;t configured</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGoogleHelp(false)}
+                className="p-1 rounded hover:bg-[var(--bg-subtle)]"
+                style={{ color: "var(--text-muted)" }}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
             </div>
-            <p className="text-xs text-slate-300 leading-relaxed mb-4">
-              To enable "Continue with Google" live authentication:
+            <p className="mt-3 text-[13px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              To enable Google OAuth locally, add your OAuth Client ID to both environment files:
             </p>
-            <ol className="text-xs text-slate-300 space-y-2 list-decimal list-inside bg-black/40 p-3 rounded-xl border border-white/5 font-mono mb-4">
-              <li>Open Google Cloud Console & create an OAuth Client ID.</li>
-              <li>Add to <span className="text-indigo-300">client/.env</span>:<br/>
-                <code className="text-emerald-400">VITE_GOOGLE_CLIENT_ID=your_id.apps.googleusercontent.com</code>
-              </li>
-              <li>Add to <span className="text-indigo-300">server/.env</span>:<br/>
-                <code className="text-emerald-400">GOOGLE_CLIENT_ID=your_id.apps.googleusercontent.com</code>
-              </li>
-            </ol>
-            <p className="text-xs text-slate-400 mb-5">
-              In the meantime, you can test immediately with regular email/password or using the <strong>1-Click Demo Login</strong> button!
-            </p>
-            <button
-              onClick={() => setShowGoogleHelp(false)}
-              className="jt-btn-primary w-full py-2 text-xs"
+            <div
+              className="mt-3 p-3 rounded-lg border text-[12px] font-mono-num space-y-1.5"
+              style={{
+                backgroundColor: "var(--bg-subtle)",
+                borderColor: "var(--border)",
+                color: "var(--text-primary)"
+              }}
             >
-              Got it, thanks!
-            </button>
+              <div>client/.env → VITE_GOOGLE_CLIENT_ID=...</div>
+              <div>server/.env → GOOGLE_CLIENT_ID=...</div>
+            </div>
+            <p className="mt-3 text-[12px]" style={{ color: "var(--text-muted)" }}>
+              You can sign in with email and password or click &ldquo;Try with sample data&rdquo; right now.
+            </p>
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowGoogleHelp(false)}
+                className="jt-btn-primary"
+              >
+                Got it
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,34 +1,49 @@
-import React from 'react';
-import { Lightbulb, ChevronRight } from 'lucide-react';
+const PRIORITY_ORDER = { high: 1, medium: 2, low: 3 };
+const PRIORITY_BADGE = {
+  high: "badge-rejected",
+  medium: "badge-interview",
+  low: "badge-wishlist"
+};
 
-const SuggestionsCard = ({ suggestions }) => {
-  if (!suggestions || suggestions.length === 0) return null;
+const SuggestionsCard = ({ suggestions = [] }) => {
+  if (!suggestions || suggestions.length === 0) {
+    return (
+      <div className="jt-card p-5">
+        <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+          Suggestions
+        </h3>
+        <p className="mt-2 text-[13px]" style={{ color: "var(--text-muted)" }}>
+          No major improvements flagged. Your resume structure looks solid.
+        </p>
+      </div>
+    );
+  }
 
-  // Sort: high -> medium -> low
-  const priorityOrder = { high: 1, medium: 2, low: 3 };
-  const sorted = [...suggestions].sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority]);
-
-  const badgeStyles = {
-    high: 'bg-[#ef4444]/10 text-[#ef4444] border-[#ef4444]/20',
-    medium: 'bg-[#f59e0b]/10 text-[#f59e0b] border-[#f59e0b]/20',
-    low: 'bg-[#22c55e]/10 text-[#22c55e] border-[#22c55e]/20'
-  };
+  const sorted = [...suggestions].sort(
+    (a, b) => (PRIORITY_ORDER[a.priority] || 4) - (PRIORITY_ORDER[b.priority] || 4)
+  );
 
   return (
-    <div className="bg-[#1e293b] border border-[#334155] rounded-xl p-6 mt-4 shadow-sm">
-      <h3 className="text-[15px] font-bold text-[#f1f5f9] flex items-center gap-3 mb-6">
-        <Lightbulb size={18} className="text-[#f59e0b]" />
-        How to Improve
-      </h3>
-      <div className="space-y-4">
+    <div className="jt-card overflow-hidden">
+      <div className="px-5 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+        <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+          What to improve
+        </h3>
+      </div>
+
+      <div className="divide-y" style={{ borderColor: "var(--border)" }}>
         {sorted.map((sug, i) => (
-          <div key={i} className="flex items-center gap-4 cursor-pointer group">
-            <div className="w-1 rounded-full h-5 shrink-0" style={{ backgroundColor: sug.priority === 'high' ? '#ef4444' : sug.priority === 'medium' ? '#f59e0b' : '#22c55e' }}></div>
-            <span className={`text-[10px] uppercase font-bold px-2.5 py-1 rounded-md shrink-0 border ${badgeStyles[sug.priority]}`}>
+          <div
+            key={i}
+            className="px-5 py-3.5 flex items-start gap-3"
+            style={{ borderColor: "var(--border)" }}
+          >
+            <span className={`jt-badge shrink-0 capitalize mt-0.5 ${PRIORITY_BADGE[sug.priority] || "badge-wishlist"}`}>
               {sug.priority}
             </span>
-            <p className="text-[13px] text-[#94a3b8] flex-1 truncate group-hover:text-[#f1f5f9] transition-colors">{sug.text}</p>
-            <ChevronRight size={16} className="text-[#334155] group-hover:text-[#94a3b8] transition-colors shrink-0" />
+            <p className="text-[13px] leading-relaxed" style={{ color: "var(--text-primary)" }}>
+              {sug.text}
+            </p>
           </div>
         ))}
       </div>

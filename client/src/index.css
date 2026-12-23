@@ -4,119 +4,313 @@
 
 @layer base {
   :root {
-    --bg-main: #080B11;
-    --bg-card: #10141E;
-    --bg-card-hover: #151B29;
-    --border-subtle: rgba(255, 255, 255, 0.07);
-    --border-highlight: rgba(99, 102, 241, 0.3);
-    --primary: #6366F1;
-    --primary-hover: #4F46E5;
-    --accent: #8B5CF6;
+    --bg-canvas: #F7F6F2;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F1EFEA;
+    --bg-hover: #EAE7E0;
+    --bg-sidebar: #F2F0EB;
+    --bg-input: #FFFFFF;
+    --bg-overlay: rgba(24, 23, 21, 0.45);
+
+    --border: #E3E0D8;
+    --border-strong: #CECAC0;
+
+    --text-primary: #181715;
+    --text-secondary: #5B574F;
+    --text-muted: #868178;
+
+    --btn-primary-bg: #181715;
+    --btn-primary-hover: #2E2C28;
+    --btn-primary-text: #FFFFFF;
+
+    --accent: #1B6B5C;
+    --accent-hover: #15564A;
+    --accent-soft: #E8F2EF;
+    --accent-border: #C3DDD6;
+
+    --danger: #A63636;
+    --danger-soft: #F9EBEB;
+    --danger-border: #EBCACA;
+
+    --status-wishlist: #5B6370;
+    --status-wishlist-bg: #F0F1F3;
+    --status-wishlist-bd: #DFE2E6;
+
+    --status-applied: #255799;
+    --status-applied-bg: #ECF2FA;
+    --status-applied-bd: #CFDDF1;
+
+    --status-oa: #6A418C;
+    --status-oa-bg: #F3EEF8;
+    --status-oa-bd: #DFD2EC;
+
+    --status-interview: #985D0E;
+    --status-interview-bg: #FAF2E3;
+    --status-interview-bd: #ECD8B5;
+
+    --status-offer: #1B6B4A;
+    --status-offer-bg: #E7F4EE;
+    --status-offer-bd: #C1DFD2;
+
+    --status-rejected: #A63636;
+    --status-rejected-bg: #F9ECEC;
+    --status-rejected-bd: #EBCACA;
+
+    --chart-grid: #ECEAE3;
+    --shadow-sm: 0 1px 2px rgba(24, 23, 21, 0.04);
+    --shadow-md: 0 8px 24px -8px rgba(24, 23, 21, 0.12), 0 2px 6px -2px rgba(24, 23, 21, 0.05);
+    --shadow-lg: 0 20px 50px -16px rgba(24, 23, 21, 0.2), 0 4px 12px -4px rgba(24, 23, 21, 0.08);
+  }
+
+  .dark {
+    --bg-canvas: #121210;
+    --bg-surface: #1A1917;
+    --bg-subtle: #22211E;
+    --bg-hover: #2A2824;
+    --bg-sidebar: #161513;
+    --bg-input: #141311;
+    --bg-overlay: rgba(0, 0, 0, 0.65);
+
+    --border: #2D2B27;
+    --border-strong: #3E3B35;
+
+    --text-primary: #F2F0EB;
+    --text-secondary: #ABA69C;
+    --text-muted: #7C776E;
+
+    --btn-primary-bg: #F2F0EB;
+    --btn-primary-hover: #DDDAD3;
+    --btn-primary-text: #141311;
+
+    --accent: #52B19F;
+    --accent-hover: #6AC1B0;
+    --accent-soft: rgba(82, 177, 159, 0.14);
+    --accent-border: rgba(82, 177, 159, 0.3);
+
+    --danger: #E07070;
+    --danger-soft: rgba(224, 112, 112, 0.12);
+    --danger-border: rgba(224, 112, 112, 0.28);
+
+    --status-wishlist: #A7AFB9;
+    --status-wishlist-bg: rgba(167, 175, 185, 0.12);
+    --status-wishlist-bd: rgba(167, 175, 185, 0.24);
+
+    --status-applied: #7BA8E4;
+    --status-applied-bg: rgba(123, 168, 228, 0.12);
+    --status-applied-bd: rgba(123, 168, 228, 0.26);
+
+    --status-oa: #BA96D9;
+    --status-oa-bg: rgba(186, 150, 217, 0.12);
+    --status-oa-bd: rgba(186, 150, 217, 0.26);
+
+    --status-interview: #DFAC5E;
+    --status-interview-bg: rgba(223, 172, 94, 0.12);
+    --status-interview-bd: rgba(223, 172, 94, 0.28);
+
+    --status-offer: #5FBE94;
+    --status-offer-bg: rgba(95, 190, 148, 0.12);
+    --status-offer-bd: rgba(95, 190, 148, 0.28);
+
+    --status-rejected: #E07C7C;
+    --status-rejected-bg: rgba(224, 124, 124, 0.12);
+    --status-rejected-bd: rgba(224, 124, 124, 0.26);
+
+    --chart-grid: #272521;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 10px 28px -8px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 24px 60px -16px rgba(0, 0, 0, 0.65);
+  }
+
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
 
   body {
-    background-color: var(--bg-main);
-    color: #F1F5F9;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-    letter-spacing: -0.01em;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     min-height: 100vh;
     overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: var(--accent-soft);
+    color: var(--text-primary);
   }
 }
 
 @layer components {
-  /* Linear-style Charcoal Cards */
+  .font-serif-display {
+    font-family: "Newsreader", Georgia, Cambria, "Times New Roman", serif;
+    font-optical-sizing: auto;
+  }
+
+  .font-mono-num {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Surfaces */
   .jt-card {
-    background-color: #10141E;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 1rem;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-sm);
   }
 
-  .jt-card-hover {
-    background-color: #10141E;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    border-radius: 1rem;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  .jt-card-interactive {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .jt-card-hover:hover {
-    background-color: #131926;
-    border-color: rgba(255, 255, 255, 0.12);
-    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+  .jt-card-interactive:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
   }
 
-  /* Primary Button with subtle glow */
+  /* Buttons */
   .jt-btn-primary {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm text-white transition-all;
-    background: linear-gradient(135deg, #6366F1 0%, #7C3AED 100%);
-    box-shadow: 0 0 20px -4px rgba(99, 102, 241, 0.5);
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+    background-color: var(--btn-primary-bg);
+    color: var(--btn-primary-text);
   }
 
-  .jt-btn-primary:hover {
-    filter: brightness(1.1);
-    transform: translateY(-1px);
-    box-shadow: 0 0 25px -2px rgba(99, 102, 241, 0.65);
+  .jt-btn-primary:hover:not(:disabled) {
+    background-color: var(--btn-primary-hover);
   }
 
-  .jt-btn-primary:active {
-    transform: translateY(0);
-  }
-
-  /* Secondary / Ghost Button */
   .jt-btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-medium text-sm text-slate-300 transition-all;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+    background-color: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
   }
 
-  .jt-btn-secondary:hover {
-    background: rgba(255, 255, 255, 0.08);
+  .jt-btn-secondary:hover:not(:disabled) {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-strong);
+  }
+
+  .jt-btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer;
+    color: var(--text-secondary);
+  }
+
+  .jt-btn-ghost:hover {
+    background-color: var(--bg-subtle);
+    color: var(--text-primary);
+  }
+
+  .jt-btn-danger {
+    @apply inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-medium transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed;
+    background-color: var(--danger-soft);
+    color: var(--danger);
+    border: 1px solid var(--danger-border);
+  }
+
+  .jt-btn-danger:hover:not(:disabled) {
+    background-color: var(--danger);
     color: #FFFFFF;
-    border-color: rgba(255, 255, 255, 0.16);
+    border-color: var(--danger);
   }
 
-  /* Input fields */
+  /* Inputs */
   .jt-input {
-    @apply w-full rounded-xl px-3.5 py-2.5 text-sm text-slate-100 transition-all outline-none;
-    background: #0B0E17;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    @apply w-full rounded-lg px-3 py-2 text-[13px] transition-colors outline-none;
+    background-color: var(--bg-input);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+  }
+
+  .jt-input:hover:not(:disabled):not(:focus) {
+    border-color: var(--border-strong);
   }
 
   .jt-input:focus {
-    border-color: #6366F1;
-    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
   }
 
   .jt-input::placeholder {
-    color: #64748B;
+    color: var(--text-muted);
   }
 
-  /* Status Pills */
+  .jt-input:disabled {
+    background-color: var(--bg-subtle);
+    color: var(--text-muted);
+    cursor: not-allowed;
+  }
+
+  /* Labels */
+  .jt-label {
+    @apply block text-[12px] font-medium mb-1.5;
+    color: var(--text-secondary);
+  }
+
+  /* Status Badges */
+  .jt-badge {
+    @apply inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[12px] font-medium border whitespace-nowrap;
+  }
+
   .badge-wishlist {
-    @apply bg-slate-500/10 text-slate-400 border border-slate-500/20;
+    background-color: var(--status-wishlist-bg);
+    color: var(--status-wishlist);
+    border-color: var(--status-wishlist-bd);
   }
+
   .badge-applied {
-    @apply bg-blue-500/10 text-blue-400 border border-blue-500/20;
+    background-color: var(--status-applied-bg);
+    color: var(--status-applied);
+    border-color: var(--status-applied-bd);
   }
+
   .badge-oa {
-    @apply bg-purple-500/10 text-purple-400 border border-purple-500/20;
+    background-color: var(--status-oa-bg);
+    color: var(--status-oa);
+    border-color: var(--status-oa-bd);
   }
+
   .badge-interview {
-    @apply bg-amber-500/10 text-amber-400 border border-amber-500/20;
+    background-color: var(--status-interview-bg);
+    color: var(--status-interview);
+    border-color: var(--status-interview-bd);
   }
+
   .badge-offer {
-    @apply bg-emerald-500/10 text-emerald-400 border border-emerald-500/20;
+    background-color: var(--status-offer-bg);
+    color: var(--status-offer);
+    border-color: var(--status-offer-bd);
   }
+
   .badge-rejected {
-    @apply bg-rose-500/10 text-rose-400 border border-rose-500/20;
+    background-color: var(--status-rejected-bg);
+    color: var(--status-rejected);
+    border-color: var(--status-rejected-bd);
   }
 }
 
-/* Custom Sleek Scrollbar */
+/* Native select option colors */
+select option {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
+/* Refined scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -124,10 +318,29 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background-color: var(--border-strong);
   border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background-color: var(--text-muted);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-modal {
+  animation: modalIn 0.16s ease-out;
 }

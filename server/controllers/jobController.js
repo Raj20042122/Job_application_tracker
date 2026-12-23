@@ -274,13 +274,25 @@ exports.updateJob = async (req, res) => {
     }
 
     const updates = { ...req.body };
+    delete updates.user;
+    delete updates._id;
+    delete updates.createdAt;
     if (updates.role && !updates.title) {
       updates.title = updates.role;
     }
 
+    const updateDoc = {};
+    if (updates.interviewDate === null || updates.interviewDate === "") {
+      delete updates.interviewDate;
+      updateDoc.$unset = { interviewDate: "" };
+    }
+    if (Object.keys(updates).length > 0) {
+      updateDoc.$set = updates;
+    }
+
     const updatedJob = await Job.findByIdAndUpdate(
       req.params.id,
-      { $set: updates },
+      updateDoc,
       { new: true, runValidators: true }
     );
 

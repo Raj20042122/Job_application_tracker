@@ -1,4 +1,3 @@
-import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
@@ -8,12 +7,20 @@ const ProtectedRoute = ({ children }) => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#080B11] flex flex-col items-center justify-center">
-        <div className="relative flex items-center justify-center">
-          <div className="w-12 h-12 rounded-full border-2 border-indigo-500/20 border-t-indigo-500 animate-spin"></div>
-          <div className="absolute w-6 h-6 rounded-full bg-indigo-500/10 blur-sm"></div>
-        </div>
-        <p className="mt-4 text-xs font-medium text-slate-400 tracking-wider uppercase">Loading Workspace...</p>
+      <div
+        className="min-h-screen flex flex-col items-center justify-center gap-3"
+        style={{ backgroundColor: "var(--bg-canvas)" }}
+      >
+        <div
+          className="w-6 h-6 rounded-full border-2 animate-spin"
+          style={{
+            borderColor: "var(--border)",
+            borderTopColor: "var(--text-primary)"
+          }}
+        />
+        <p className="text-[13px]" style={{ color: "var(--text-muted)" }}>
+          Loading workspace…
+        </p>
       </div>
     );
   }

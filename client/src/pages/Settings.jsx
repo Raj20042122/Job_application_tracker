@@ -1,141 +1,141 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 import api from "../services/api";
 import toast from "react-hot-toast";
-import {
-  User,
-  Bell,
-  Download,
-  Trash2,
-  Save,
-  CheckCircle2,
-  Shield,
-  Briefcase,
-  MapPin,
-  Target,
-  FileSpreadsheet,
-  AlertTriangle
-} from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Download, Sun, Moon, X } from "lucide-react";
 
 const Settings = () => {
   const { user, updateUser, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const navigate = useNavigate();
 
-  const [name, setName] = useState("");
-  const [jobTitle, setJobTitle] = useState("");
-  const [location, setLocation] = useState("");
-  const [weeklyGoal, setWeeklyGoal] = useState(5);
+  const [name, setName] = useState(user?.name || "");
+  const [jobTitle, setJobTitle] = useState(user?.jobTitle || "");
+  const [location, setLocation] = useState(user?.location || "");
+  const [weeklyGoal, setWeeklyGoal] = useState(user?.weeklyGoal || 5);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Preferences
   const [settings, setSettings] = useState({
-    followUpReminders: true,
-    interviewAlerts: true,
-    weeklySummary: false,
-    goalAlert: true
+    followUpReminders: user?.settings?.followUpReminders ?? true,
+    interviewAlerts: user?.settings?.interviewAlerts ?? true,
+    weeklySummary: user?.settings?.weeklySummary ?? false
   });
-  const [savingSettings, setSavingSettings] = useState(false);
 
-  // Danger Zone
+  const [exporting, setExporting] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteInput, setDeleteInput] = useState("");
   const [deleting, setDeleting] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      setName(user.name || "");
-      setJobTitle(user.jobTitle || "");
-      setLocation(user.location || "");
-      setWeeklyGoal(user.weeklyGoal || 5);
-      if (user.settings) {
-        setSettings((prev) => ({ ...prev, ...user.settings }));
-      }
-    }
-  }, [user]);
-
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+    if (!name.trim()) {
+      toast.error("Name is required");
+      return;
+    }
     setSavingProfile(true);
     try {
       const res = await api.put("/users/profile", {
         name: name.trim(),
         jobTitle: jobTitle.trim(),
         location: location.trim(),
-        weeklyGoal: Number(weeklyGoal)
+        weeklyGoal: Math.max(1, Math.min(100, Number(weeklyGoal) || 5))
       });
       updateUser(res.data);
-      toast.success("Profile updated successfully");
-    } catch (err) {
-      toast.error("Failed to update profile");
+      window.dispatchEvent(new CustomEvent("job-updated"));
+      toast.success("Profile saved");
+    } catch {
+      toast.error("Failed to save profile");
     } finally {
       setSavingProfile(false);
     }
   };
 
   const handleToggle = async (key) => {
-    const updated = !settings[key];
-    setSettings((prev) => ({ ...prev, [key]: updated }));
-
+    const nextVal = !settings[key];
+    setSettings((prev) => ({ ...prev, [key]: nextVal }));
     try {
-      await api.put("/users/settings", { settingKey: key, value: updated });
-    } catch (err) {
-      setSettings((prev) => ({ ...prev, [key]: !updated }));
+      const res = await api.put("/users/settings", { settingKey: key, value: nextVal });
+      if (user) {
+        updateUser({ ...user, settings: res.data || { ...user.settings, [key]: nextVal } });
+      }
+    } catch {
+      setSettings((prev) => ({ ...prev, [key]: !nextVal }));
       toast.error("Failed to update preference");
     }
   };
 
   const handleExportCSV = async () => {
+    setExporting(true);
     try {
       const res = await api.get("/jobs", { params: { limit: "all" } });
       const jobs = res.data.data || [];
-
       if (jobs.length === 0) {
-        return toast.error("No applications to export");
+        toast.error("No applications to export");
+        return;
       }
 
-      const headers = ["Title", "Company", "Status", "Salary", "Location", "Recruiter", "Date", "Link", "Notes"];
+      const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+      const headers = [
+        "Title",
+        "Company",
+        "Stage",
+        "Compensation",
+        "Location",
+        "Recruiter",
+        "Recruiter Email",
+        "Interview Date",
+        "Interview Time",
+        "Added",
+        "Link",
+        "Notes"
+      ];
       const rows = [headers.join(",")];
 
       jobs.forEach((j) => {
-        const row = [
-          `"${(j.title || "").replace(/"/g, '""')}"`,
-          `"${(j.company || "").replace(/"/g, '""')}"`,
-          `"${j.status || ""}"`,
-          `"${(j.salary || "").replace(/"/g, '""')}"`,
-          `"${(j.location || "").replace(/"/g, '""')}"`,
-          `"${(j.recruiter?.name || "").replace(/"/g, '""')}"`,
-          `"${new Date(j.createdAt || j.date).toLocaleDateString()}"`,
-          `"${(j.link || "").replace(/"/g, '""')}"`,
-          `"${(j.notes || "").replace(/"/g, '""')}"`
-        ];
-        rows.push(row.join(","));
+        rows.push(
+          [
+            esc(j.title),
+            esc(j.company),
+            esc(j.status),
+            esc(j.salary),
+            esc(j.location),
+            esc(j.recruiter?.name),
+            esc(j.recruiter?.email),
+            esc(j.interviewDate ? new Date(j.interviewDate).toISOString().slice(0, 10) : ""),
+            esc(j.interviewTime),
+            esc(j.createdAt || j.date ? new Date(j.createdAt || j.date).toISOString().slice(0, 10) : ""),
+            esc(j.link),
+            esc(j.notes)
+          ].join(",")
+        );
       });
 
-      const csvContent = rows.join("\n");
-      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob([rows.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.setAttribute("href", url);
-      link.setAttribute("download", `jobtracker_export_${new Date().toISOString().substring(0, 10)}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.success("CSV export downloaded");
-    } catch (err) {
-      toast.error("Failed to export data");
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `jobtracker-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`Exported ${jobs.length} applications`);
+    } catch {
+      toast.error("Failed to export CSV");
+    } finally {
+      setExporting(false);
     }
   };
 
   const handleDeleteAccount = async () => {
-    if (deleteInput !== "DELETE") {
-      return toast.error("Please type DELETE to confirm");
-    }
+    if (deleteInput !== "DELETE") return;
     setDeleting(true);
     try {
       await api.delete("/auth/account");
-      toast.success("Account and data deleted");
-      logout();
+      toast.success("Account deleted");
+      logout({ silent: true });
       navigate("/login");
     } catch (err) {
       toast.error(err.response?.data?.msg || "Failed to delete account");
@@ -143,36 +143,57 @@ const Settings = () => {
     }
   };
 
+  const notificationItems = [
+    {
+      key: "interviewAlerts",
+      title: "Interview reminders",
+      description: "Flag upcoming interviews and assessment deadlines inside your workspace."
+    },
+    {
+      key: "followUpReminders",
+      title: "Follow-up nudges",
+      description: "Remind you when an applied role has gone quiet for over 7 days."
+    },
+    {
+      key: "weeklySummary",
+      title: "Weekly digest",
+      description: "Keep a summary of your weekly pace against your application goal."
+    }
+  ];
+
   return (
-    <div className="max-w-4xl mx-auto space-y-8 pb-16">
+    <div className="max-w-3xl space-y-8 pb-14">
       <div>
-        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-          Account Settings
+        <h2
+          className="font-serif-display text-[30px] sm:text-[34px] leading-[1.15] tracking-[-0.02em] font-normal"
+          style={{ color: "var(--text-primary)" }}
+        >
+          Settings
         </h2>
-        <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Manage your career profile, notification rules, and exported data
+        <p className="mt-1 text-[13px]" style={{ color: "var(--text-secondary)" }}>
+          Manage your profile, appearance, notifications, and data.
         </p>
       </div>
 
-      {/* Profile Section */}
-      <div className="jt-card p-6 sm:p-7">
-        <div className="flex items-center gap-3 pb-5 border-b border-white/[0.06] mb-6">
-          <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center">
-            <User size={18} />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-white">Career Profile</h3>
-            <p className="text-xs text-slate-400">Personal details used to customize your workspace</p>
-          </div>
+      {/* Profile */}
+      <section className="jt-card overflow-hidden">
+        <div className="px-6 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+          <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+            Profile
+          </h3>
+          <p className="text-[12px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+            Used to personalize your workspace and weekly target.
+          </p>
         </div>
 
-        <form onSubmit={handleSaveProfile} className="space-y-4">
+        <form onSubmit={handleSaveProfile} className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                Full Name
+              <label htmlFor="set-name" className="jt-label">
+                Full name
               </label>
               <input
+                id="set-name"
                 type="text"
                 required
                 value={name}
@@ -180,255 +201,285 @@ const Settings = () => {
                 className="jt-input"
               />
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                Email Address
+              <label htmlFor="set-email" className="jt-label">
+                Email
               </label>
               <input
+                id="set-email"
                 type="email"
                 disabled
                 value={user?.email || ""}
-                className="jt-input opacity-60 cursor-not-allowed bg-black/40"
+                className="jt-input"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                Target Role / Job Title
+              <label htmlFor="set-role" className="jt-label">
+                Target role
               </label>
-              <div className="relative">
-                <Briefcase size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                <input
-                  type="text"
-                  placeholder="e.g. Staff Software Engineer"
-                  value={jobTitle}
-                  onChange={(e) => setJobTitle(e.target.value)}
-                  className="jt-input pl-9"
-                />
-              </div>
+              <input
+                id="set-role"
+                type="text"
+                placeholder="Software Engineer"
+                value={jobTitle}
+                onChange={(e) => setJobTitle(e.target.value)}
+                className="jt-input"
+              />
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                Primary Location
+              <label htmlFor="set-loc" className="jt-label">
+                Location
               </label>
-              <div className="relative">
-                <MapPin size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                <input
-                  type="text"
-                  placeholder="e.g. San Francisco, CA"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="jt-input pl-9"
-                />
-              </div>
+              <input
+                id="set-loc"
+                type="text"
+                placeholder="Remote / NYC"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="jt-input"
+              />
             </div>
-
             <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">
-                Target Weekly Apps Goal
+              <label htmlFor="set-goal" className="jt-label">
+                Weekly goal (apps)
               </label>
-              <div className="relative">
-                <Target size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
-                <input
-                  type="number"
-                  min="1"
-                  max="100"
-                  value={weeklyGoal}
-                  onChange={(e) => setWeeklyGoal(e.target.value)}
-                  className="jt-input pl-9"
-                />
-              </div>
+              <input
+                id="set-goal"
+                type="number"
+                min={1}
+                max={100}
+                value={weeklyGoal}
+                onChange={(e) => setWeeklyGoal(e.target.value)}
+                className="jt-input tabular-nums"
+              />
             </div>
           </div>
 
-          <div className="flex justify-end pt-3">
-            <button
-              type="submit"
-              disabled={savingProfile}
-              className="jt-btn-primary py-2 px-4 text-xs flex items-center gap-1.5"
-            >
-              <Save size={14} />
-              <span>{savingProfile ? "Saving..." : "Save Profile"}</span>
+          <div className="pt-2 flex justify-end">
+            <button type="submit" disabled={savingProfile} className="jt-btn-primary">
+              {savingProfile ? "Saving…" : "Save changes"}
             </button>
           </div>
         </form>
-      </div>
+      </section>
 
-      {/* Notifications & Preferences */}
-      <div className="jt-card p-6 sm:p-7">
-        <div className="flex items-center gap-3 pb-5 border-b border-white/[0.06] mb-4">
-          <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
-            <Bell size={18} />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-white">Application Notifications</h3>
-            <p className="text-xs text-slate-400">Configure reminder alerts and interview notifications</p>
-          </div>
+      {/* Appearance */}
+      <section className="jt-card overflow-hidden">
+        <div className="px-6 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+          <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+            Appearance
+          </h3>
+          <p className="text-[12px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+            Choose how JobTracker looks on this device.
+          </p>
         </div>
 
-        <div className="divide-y divide-white/[0.04]">
-          <div className="flex items-center justify-between py-3.5">
-            <div>
-              <p className="text-xs font-semibold text-white">Upcoming Interview Reminders</p>
-              <p className="text-[11px] text-slate-400">Alert me prior to scheduled interviews and assessments</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleToggle("interviewAlerts")}
-              className={`w-10 h-5 rounded-full p-0.5 transition-colors ${
-                settings.interviewAlerts ? "bg-indigo-600" : "bg-white/10"
-              }`}
-            >
-              <div
-                className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                  settings.interviewAlerts ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between py-3.5">
-            <div>
-              <p className="text-xs font-semibold text-white">Follow-up Suggestions</p>
-              <p className="text-[11px] text-slate-400">Remind me to follow up if an application has no response after 7 days</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleToggle("followUpReminders")}
-              className={`w-10 h-5 rounded-full p-0.5 transition-colors ${
-                settings.followUpReminders ? "bg-indigo-600" : "bg-white/10"
-              }`}
-            >
-              <div
-                className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                  settings.followUpReminders ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between py-3.5">
-            <div>
-              <p className="text-xs font-semibold text-white">Weekly Pipeline Digest</p>
-              <p className="text-[11px] text-slate-400">Generate weekly velocity summary and goal tracking</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleToggle("weeklySummary")}
-              className={`w-10 h-5 rounded-full p-0.5 transition-colors ${
-                settings.weeklySummary ? "bg-indigo-600" : "bg-white/10"
-              }`}
-            >
-              <div
-                className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                  settings.weeklySummary ? "translate-x-5" : "translate-x-0"
-                }`}
-              />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Data Export */}
-      <div className="jt-card p-6 sm:p-7">
-        <div className="flex items-center gap-3 pb-5 border-b border-white/[0.06] mb-5">
-          <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center">
-            <Download size={18} />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-white">Data Portability</h3>
-            <p className="text-xs text-slate-400">Download a full backup of your applications history</p>
-          </div>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl bg-white/[0.02] border border-white/[0.04]">
-          <div className="flex items-center gap-3">
-            <FileSpreadsheet size={20} className="text-emerald-400" />
-            <div>
-              <p className="text-xs font-semibold text-white">Export to CSV Spreadsheet</p>
-              <p className="text-[11px] text-slate-400">Compatible with Google Sheets, Excel, and Notion</p>
-            </div>
-          </div>
+        <div className="p-6 grid grid-cols-2 gap-3 max-w-md">
           <button
-            onClick={handleExportCSV}
-            className="jt-btn-secondary py-2 px-4 text-xs flex items-center gap-2 self-start sm:self-auto"
+            type="button"
+            onClick={() => setTheme("light")}
+            className="flex items-center gap-3 p-3.5 rounded-lg border text-left transition-colors"
+            style={{
+              borderColor: theme === "light" ? "var(--accent)" : "var(--border)",
+              backgroundColor: theme === "light" ? "var(--accent-soft)" : "var(--bg-surface)"
+            }}
           >
-            <Download size={14} />
-            <span>Download CSV</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Danger Zone */}
-      <div className="jt-card p-6 sm:p-7 border-rose-500/20 bg-rose-950/10">
-        <div className="flex items-center gap-3 pb-4 border-b border-rose-500/20 mb-4 text-rose-400">
-          <AlertTriangle size={18} />
-          <h3 className="text-sm font-bold">Danger Zone</h3>
-        </div>
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <p className="text-xs font-semibold text-white">Delete Account & Stored Data</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Permanently delete your profile and all tracked job applications. This cannot be undone.
-            </p>
-          </div>
-
-          <button
-            onClick={() => setShowDeleteConfirm(true)}
-            className="py-2 px-4 rounded-xl text-xs font-semibold text-rose-400 hover:text-white bg-rose-500/10 hover:bg-rose-500/80 border border-rose-500/30 transition-all self-start sm:self-auto"
-          >
-            Delete Account
-          </button>
-        </div>
-
-        {/* Delete Confirmation Modal */}
-        {showDeleteConfirm && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in">
-            <div className="jt-card p-6 max-w-md w-full border border-rose-500/30 shadow-2xl">
-              <h4 className="text-sm font-bold text-white mb-2 flex items-center gap-2 text-rose-400">
-                <AlertTriangle size={16} />
-                Confirm Account Deletion
-              </h4>
-              <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-                This action is permanent and will delete all your applications, interview notes, and analytics.
-                Type <strong className="text-rose-400 font-mono">DELETE</strong> below to confirm.
+            <Sun size={16} style={{ color: theme === "light" ? "var(--accent)" : "var(--text-muted)" }} />
+            <div>
+              <p className="text-[13px] font-medium" style={{ color: "var(--text-primary)" }}>
+                Light
               </p>
-              <input
-                type="text"
-                placeholder="Type DELETE"
-                value={deleteInput}
-                onChange={(e) => setDeleteInput(e.target.value)}
-                className="jt-input mb-4 font-mono text-xs"
-              />
-              <div className="flex items-center justify-end gap-3">
+              <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                Warm paper
+              </p>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTheme("dark")}
+            className="flex items-center gap-3 p-3.5 rounded-lg border text-left transition-colors"
+            style={{
+              borderColor: theme === "dark" ? "var(--accent)" : "var(--border)",
+              backgroundColor: theme === "dark" ? "var(--accent-soft)" : "var(--bg-surface)"
+            }}
+          >
+            <Moon size={16} style={{ color: theme === "dark" ? "var(--accent)" : "var(--text-muted)" }} />
+            <div>
+              <p className="text-[13px] font-medium" style={{ color: "var(--text-primary)" }}>
+                Dark
+              </p>
+              <p className="text-[11px]" style={{ color: "var(--text-muted)" }}>
+                Warm graphite
+              </p>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      {/* Notifications */}
+      <section className="jt-card overflow-hidden">
+        <div className="px-6 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+          <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+            Preferences
+          </h3>
+        </div>
+
+        <div className="divide-y" style={{ borderColor: "var(--border)" }}>
+          {notificationItems.map((item) => {
+            const on = Boolean(settings[item.key]);
+            return (
+              <div
+                key={item.key}
+                className="px-6 py-4 flex items-center justify-between gap-4"
+                style={{ borderColor: "var(--border)" }}
+              >
+                <div>
+                  <p className="text-[13px] font-medium" style={{ color: "var(--text-primary)" }}>
+                    {item.title}
+                  </p>
+                  <p className="text-[12px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+                    {item.description}
+                  </p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowDeleteConfirm(false);
-                    setDeleteInput("");
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={item.title}
+                  onClick={() => handleToggle(item.key)}
+                  className="w-10 h-5 rounded-full p-0.5 transition-colors shrink-0"
+                  style={{
+                    backgroundColor: on ? "var(--accent)" : "var(--border-strong)"
                   }}
-                  className="jt-btn-secondary py-2 px-4 text-xs"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDeleteAccount}
-                  disabled={deleteInput !== "DELETE" || deleting}
-                  className="py-2 px-4 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white disabled:opacity-50 transition-all"
-                >
-                  {deleting ? "Deleting..." : "Permanently Delete"}
+                  <span
+                    className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                      on ? "translate-x-5" : "translate-x-0"
+                    }`}
+                  />
                 </button>
               </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Data export */}
+      <section className="jt-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+            Export applications
+          </h3>
+          <p className="text-[12px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+            Download a CSV copy of every logged role, contact, interview date, and note.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleExportCSV}
+          disabled={exporting}
+          className="jt-btn-secondary self-start sm:self-auto shrink-0"
+        >
+          <Download size={14} />
+          <span>{exporting ? "Exporting…" : "Download CSV"}</span>
+        </button>
+      </section>
+
+      {/* Danger zone */}
+      <section
+        className="jt-card p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        style={{ borderColor: "var(--danger-border)" }}
+      >
+        <div>
+          <h3 className="text-[14px] font-semibold" style={{ color: "var(--danger)" }}>
+            Delete account
+          </h3>
+          <p className="text-[12px] mt-0.5" style={{ color: "var(--text-muted)" }}>
+            Permanently remove your profile and all tracked applications. This can&apos;t be undone.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setShowDeleteConfirm(true)}
+          className="jt-btn-danger self-start sm:self-auto shrink-0"
+        >
+          Delete account
+        </button>
+      </section>
+
+      {/* Delete confirmation modal */}
+      {showDeleteConfirm && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ backgroundColor: "var(--bg-overlay)", backdropFilter: "blur(3px)" }}
+          onClick={() => {
+            if (!deleting) {
+              setShowDeleteConfirm(false);
+              setDeleteInput("");
+            }
+          }}
+        >
+          <div
+            className="jt-card w-full max-w-sm p-6 animate-modal"
+            style={{ boxShadow: "var(--shadow-lg)" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h4 className="text-[15px] font-semibold" style={{ color: "var(--text-primary)" }}>
+                Delete your account?
+              </h4>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setDeleteInput("");
+                }}
+                disabled={deleting}
+                className="p-1 rounded hover:bg-[var(--bg-subtle)]"
+                style={{ color: "var(--text-muted)" }}
+                aria-label="Close"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <p className="mt-2 text-[13px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+              Type <strong className="font-mono-num">DELETE</strong> to confirm permanent removal of your account and applications.
+            </p>
+            <input
+              type="text"
+              placeholder="DELETE"
+              value={deleteInput}
+              onChange={(e) => setDeleteInput(e.target.value)}
+              className="jt-input mt-3 font-mono-num"
+            />
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDeleteConfirm(false);
+                  setDeleteInput("");
+                }}
+                disabled={deleting}
+                className="jt-btn-secondary"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteAccount}
+                disabled={deleteInput !== "DELETE" || deleting}
+                className="jt-btn-danger"
+              >
+                {deleting ? "Deleting…" : "Delete permanently"}
+              </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

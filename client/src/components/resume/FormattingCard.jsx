@@ -1,63 +1,79 @@
-import React from 'react';
-import { Type, List, Mail, Phone, Link2, MapPin, LayoutTemplate } from 'lucide-react';
+import { Check, X } from "lucide-react";
 
-const FormattingCard = ({ formatting }) => {
-  const { wordCount, wordCountLabel, bulletPoints, hasEmail, hasPhone, hasLinks, hasLocation = true } = formatting;
+const FormattingCard = ({ formatting = {} }) => {
+  const {
+    wordCount = 0,
+    wordCountLabel = "—",
+    bulletPoints = 0,
+    hasEmail = false,
+    hasPhone = false,
+    hasLinks = false
+  } = formatting;
+
+  const checks = [
+    { label: "Email address", ok: hasEmail },
+    { label: "Phone number", ok: hasPhone },
+    { label: "Portfolio or LinkedIn link", ok: hasLinks }
+  ];
+
+  const isIdealWords = wordCountLabel === "Ideal";
 
   return (
-    <div className="bg-[#1e293b] border border-[#334155] rounded-xl p-6 shadow-sm mt-4">
-      <h3 className="text-[15px] font-bold text-[#f1f5f9] flex items-center gap-3 mb-6">
-        <LayoutTemplate size={18} className="text-[#a855f7]" />
-        Formatting Quality
-      </h3>
-      
-      <div className="grid grid-cols-2 gap-4">
-        <div className="p-4 bg-transparent rounded-xl border border-[#334155] flex flex-col">
-          <div className="flex items-center gap-2 mb-3 text-[#94a3b8]">
-            <Type size={14} />
-            <span className="text-[12px] font-medium">Word Count</span>
-          </div>
-          <div className="flex items-center gap-3 mt-auto">
-            <span className="text-2xl font-bold text-[#f1f5f9]">{wordCount}</span>
-            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-              wordCountLabel === 'Ideal' ? 'bg-[#22c55e]/10 text-[#22c55e]' : 'bg-[#f59e0b]/10 text-[#f59e0b]'
-            }`}>
-              {wordCountLabel}
-            </span>
-          </div>
-        </div>
-
-        <div className="p-4 bg-transparent rounded-xl border border-[#334155] flex flex-col">
-          <div className="flex items-center gap-2 mb-3 text-[#94a3b8]">
-            <List size={14} />
-            <span className="text-[12px] font-medium">Bullet Points</span>
-          </div>
-          <div className="flex items-center gap-3 mt-auto">
-            <span className="text-2xl font-bold text-[#f1f5f9]">{bulletPoints}</span>
-            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#3b82f6]/10 text-[#3b82f6]">Good</span>
-          </div>
-        </div>
+    <div className="jt-card overflow-hidden">
+      <div className="px-5 py-4 border-b" style={{ borderColor: "var(--border)" }}>
+        <h3 className="text-[14px] font-semibold" style={{ color: "var(--text-primary)" }}>
+          Formatting &amp; essentials
+        </h3>
       </div>
 
-      <div className="mt-4 p-4 bg-transparent rounded-xl border border-[#334155]">
-        <h4 className="text-[12px] font-medium text-[#94a3b8] mb-4">Essentials Detected</h4>
-        <div className="flex justify-between items-center px-2">
-          <div className={`flex flex-col items-center gap-1.5 ${hasEmail ? 'text-[#22c55e]' : 'text-[#475569]'}`}>
-            <Mail size={18} />
-            <span className="text-[10px] font-medium">Email</span>
+      <div className="p-5 space-y-5">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="p-3.5 rounded-lg border" style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-subtle)" }}>
+            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+              Word count
+            </p>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="text-[22px] font-semibold tabular-nums" style={{ color: "var(--text-primary)" }}>
+                {wordCount}
+              </span>
+              <span className={`jt-badge ${isIdealWords ? "badge-offer" : "badge-interview"}`}>
+                {wordCountLabel}
+              </span>
+            </div>
           </div>
-          <div className={`flex flex-col items-center gap-1.5 ${hasPhone ? 'text-[#22c55e]' : 'text-[#475569]'}`}>
-            <Phone size={18} />
-            <span className="text-[10px] font-medium">Phone</span>
+
+          <div className="p-3.5 rounded-lg border" style={{ borderColor: "var(--border)", backgroundColor: "var(--bg-subtle)" }}>
+            <p className="text-[11px] font-medium uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+              Bullet points
+            </p>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="text-[22px] font-semibold tabular-nums" style={{ color: "var(--text-primary)" }}>
+                {bulletPoints}
+              </span>
+              <span className={`jt-badge ${bulletPoints >= 5 ? "badge-offer" : "badge-interview"}`}>
+                {bulletPoints >= 5 ? "Good" : "Low"}
+              </span>
+            </div>
           </div>
-          <div className={`flex flex-col items-center gap-1.5 ${hasLinks ? 'text-[#22c55e]' : 'text-[#475569]'}`}>
-            <Link2 size={18} />
-            <span className="text-[10px] font-medium">Link</span>
-          </div>
-          <div className={`flex flex-col items-center gap-1.5 ${hasLocation ? 'text-[#22c55e]' : 'text-[#475569]'}`}>
-            <MapPin size={18} />
-            <span className="text-[10px] font-medium">Location</span>
-          </div>
+        </div>
+
+        <div className="space-y-2">
+          {checks.map((item) => (
+            <div key={item.label} className="flex items-center justify-between text-[13px] py-1">
+              <span style={{ color: "var(--text-secondary)" }}>{item.label}</span>
+              {item.ok ? (
+                <span className="inline-flex items-center gap-1 text-[12px] font-medium" style={{ color: "var(--status-offer)" }}>
+                  <Check size={14} />
+                  Detected
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 text-[12px] font-medium" style={{ color: "var(--status-rejected)" }}>
+                  <X size={14} />
+                  Not found
+                </span>
+              )}
+            </div>
+          ))}
         </div>
       </div>
     </div>

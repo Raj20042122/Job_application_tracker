@@ -53,10 +53,25 @@ exports.getSettings = async (req, res) => {
   }
 };
 
+const ALLOWED_SETTINGS = new Set([
+  "followUpReminders",
+  "interviewAlerts",
+  "weeklySummary",
+  "goalAlert",
+  "darkMode",
+  "compactView",
+  "shareAnalytics",
+  "twoFactorAuth"
+]);
+
 // UPDATE SETTINGS
 exports.updateSettings = async (req, res) => {
   try {
     const { settingKey, value } = req.body;
+    if (!ALLOWED_SETTINGS.has(settingKey)) {
+      return res.status(400).json({ success: false, msg: "Invalid setting key" });
+    }
+
     const user = await User.findById(req.user.id);
     if (!user) {
       return res.status(404).json({ success: false, msg: "User not found" });
@@ -65,7 +80,7 @@ exports.updateSettings = async (req, res) => {
     if (!user.settings) {
       user.settings = {};
     }
-    user.settings[settingKey] = value;
+    user.settings[settingKey] = Boolean(value);
     user.markModified("settings");
     await user.save();
 
